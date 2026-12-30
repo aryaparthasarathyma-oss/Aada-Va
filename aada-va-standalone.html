@@ -3963,6 +3963,7 @@ img {
       memberSince: "Member",
       upiId: "",
       upiMobile: "",
+      qrDataUrl: "",
       reminders: true,
       defaultCashAllowed: true,
       rememberMe: true,
@@ -5026,7 +5027,7 @@ img {
       allowCash: Boolean(state.profile.defaultCashAllowed),
       upiId: state.profile.upiId || "",
       upiMobile: state.profile.upiMobile || "",
-      qrDataUrl: "",
+      qrDataUrl: state.profile.qrDataUrl || "",
       errors: {},
     };
   }
@@ -7310,15 +7311,85 @@ img {
   /* ========================================================================
      Edit Profile & Default UPI Modal
      ======================================================================== */
+  function readQrImageOptimized(file, callback) {
+    if (!file || !file.type.startsWith("image/")) {
+      showToast("Please upload a valid image file", "error");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const rawUrl = String(reader.result || "");
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 512;
+        let w = img.width;
+        let h = img.height;
+        if (w > maxSide || h > maxSide) {
+          if (w >= h) {
+            h = Math.round((h * maxSide) / w);
+            w = maxSide;
+          } else {
+            w = Math.round((w * maxSide) / h);
+            h = maxSide;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        callback(canvas.toDataURL("image/jpeg", 0.85));
+      };
+      img.onerror = () => callback(rawUrl);
+      img.src = rawUrl;
+    };
+    reader.readAsDataURL(file);
+  }
+
   function openEditProfileModal() {
     const p = state.profile;
+    let draftQr = p.qrDataUrl || "";
+
+    function renderProfileQrBox() {
+      if (draftQr) {
+        return `
+          <div class="qr-preview-row">
+            <img src="${draftQr}" alt="Default UPI QR code preview" class="qr-thumb" />
+            <div style="flex:1;min-width:0">
+              <div style="font-size:13px;font-weight:600;margin-bottom:6px;">Default QR Saved</div>
+              <div class="qr-upload-actions">
+                <label class="btn btn-secondary btn-sm" style="cursor:pointer">
+                  ${icon("upload")}<span>Replace</span>
+                  <input type="file" accept="image/*" id="prof-qr-input" class="sr-only" />
+                </label>
+                <button type="button" class="btn btn-danger-soft btn-sm" id="prof-qr-remove-btn">
+                  ${icon("trash")}<span>Remove</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+      return `
+        <div class="qr-upload-actions" style="align-items:center;justify-content:space-between;">
+          <div class="form-hint">Auto-fills when you host a game.</div>
+          <label class="btn btn-secondary btn-sm" style="cursor:pointer">
+            ${icon("upload")}<span>Upload QR</span>
+            <input type="file" accept="image/*" id="prof-qr-input" class="sr-only" />
+          </label>
+        </div>
+      `;
+    }
+
     openModal(`
       <div class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="edit-prof-title">
         <div class="sheet-handle"></div>
         <div class="sheet-header">
           <div>
             <h2 class="sheet-title" id="edit-prof-title">Edit Profile & Default UPI</h2>
-            <div class="sheet-subtitle">Saved locally on this device</div>
+            <div class="sheet-subtitle">Synced to WoWSQL · QR pre-fills when hosting</div>
           </div>
           <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close" style="width:40px;height:40px;">${icon("close")}</button>
         </div>
@@ -7343,10 +7414,46 @@ img {
             <label for="prof-upi-mobile" class="form-label">Default UPI-linked Mobile</label>
             <input type="tel" id="prof-upi-mobile" class="form-input tabular" placeholder="e.g., 98401 44512" value="${escapeHtml(p.upiMobile)}" />
           </div>
+          <div class="form-group">
+            <div class="form-label">Default UPI QR Code</div>
+            <div class="qr-upload-box" id="prof-qr-box">${renderProfileQrBox()}</div>
+          </div>
           <button type="submit" class="btn btn-primary btn-lg btn-block">Save Profile</button>
         </form>
       </div>
     `);
+
+    function bindProfileQrControls() {
+      const fileInp = document.getElementById("prof-qr-input");
+      if (fileInp) {
+        fileInp.addEventListener("change", () => {
+          if (fileInp.files && fileInp.files[0]) {
+            readQrImageOptimized(fileInp.files[0], (dataUrl) => {
+              draftQr = dataUrl;
+              const box = document.getElementById("prof-qr-box");
+              if (box) {
+                box.innerHTML = renderProfileQrBox();
+                bindProfileQrControls();
+              }
+              showToast("QR code ready — click Save Profile", "success");
+            });
+          }
+        });
+      }
+      const remBtn = document.getElementById("prof-qr-remove-btn");
+      if (remBtn) {
+        remBtn.addEventListener("click", () => {
+          draftQr = "";
+          const box = document.getElementById("prof-qr-box");
+          if (box) {
+            box.innerHTML = renderProfileQrBox();
+            bindProfileQrControls();
+          }
+          showToast("QR removed — click Save Profile", "info");
+        });
+      }
+    }
+    bindProfileQrControls();
 
     document.getElementById("edit-profile-form").addEventListener("submit", (e) => {
       e.preventDefault();
@@ -7367,6 +7474,7 @@ img {
       state.profile.neighborhood = document.getElementById("prof-neighborhood").value.trim() || "Triplicane, Chennai";
       state.profile.upiId = document.getElementById("prof-upi").value.trim();
       state.profile.upiMobile = document.getElementById("prof-upi-mobile").value.trim();
+      state.profile.qrDataUrl = draftQr;
       saveRememberedLogin(nameVal, mobFormatted, state.profile.rememberMe !== false);
       state.sessions.forEach((s) => {
         if (s.hostId === state.profile.id) {
@@ -7969,20 +8077,13 @@ img {
     }
 
     if (target.id === "qr-file-input" && target.files && target.files[0]) {
-      const file = target.files[0];
-      if (!file.type.startsWith("image/")) {
-        showToast("Please upload a valid image file", "error");
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
+      readQrImageOptimized(target.files[0], (dataUrl) => {
         if (ui.hostForm) {
-          ui.hostForm.qrDataUrl = String(reader.result || "");
+          ui.hostForm.qrDataUrl = dataUrl;
           render();
           showToast("QR code uploaded", "success");
         }
-      };
-      reader.readAsDataURL(file);
+      });
     }
   });
 
