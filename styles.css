@@ -2666,16 +2666,6 @@ img {
   color: #09090b;
 }
 
-:root[data-theme="dark"] .explore-topbar {
-  margin-bottom: 18px;
-}
-
-@media (min-width: 1024px) {
-  :root[data-theme="dark"] .explore-topbar {
-    margin-bottom: -44px;
-  }
-}
-
 /* Native time pickers — clickable everywhere */
 .form-input[type="time"] {
   cursor: pointer;
