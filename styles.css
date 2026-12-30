@@ -638,8 +638,6 @@ img {
   font-size: 14px;
   font-weight: 600;
   line-height: 1;
-  text-box-trim: trim-both;
-  text-box-edge: cap alphabetic;
   white-space: nowrap;
   vertical-align: middle;
   transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
@@ -650,16 +648,20 @@ img {
   height: 16px;
   display: block;
   flex-shrink: 0;
+  transform: translateY(0.03em);
 }
 
-@supports not (text-box-trim: trim-both) {
-  .btn svg,
-  .badge svg,
-  .action-row-3 .btn svg,
-  .action-row-2 .btn svg {
-    position: relative;
-    top: 1px;
-  }
+.btn > span,
+.badge > span,
+.filter-chip > span:not(.chip-count),
+.copy-btn > span,
+.dropdown-close-pill > span,
+.pay-method-btn > span,
+.verify-maps-link > span {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
+  transform: translateY(-0.04em);
 }
 
 .btn:active:not(:disabled) {
@@ -782,8 +784,6 @@ img {
   font-size: 12px;
   font-weight: 600;
   line-height: 1;
-  text-box-trim: trim-both;
-  text-box-edge: cap alphabetic;
   white-space: nowrap;
 }
 
@@ -792,6 +792,7 @@ img {
   height: 13px;
   display: block;
   flex-shrink: 0;
+  transform: translateY(0.03em);
 }
 
 .badge-dark {
@@ -1036,8 +1037,6 @@ img {
   font-size: 12px;
   font-weight: 600;
   line-height: 1;
-  text-box-trim: trim-both;
-  text-box-edge: cap alphabetic;
   white-space: nowrap;
   flex-shrink: 0;
   transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
@@ -1048,6 +1047,7 @@ img {
   height: 14px;
   display: block;
   flex-shrink: 0;
+  transform: translateY(0.03em);
 }
 
 .filter-chip .chip-count {
@@ -2888,8 +2888,6 @@ img {
   font-size: 13px;
   font-weight: 600;
   line-height: 1;
-  text-box-trim: trim-both;
-  text-box-edge: cap alphabetic;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2901,6 +2899,7 @@ img {
   height: 14px;
   display: block;
   flex-shrink: 0;
+  transform: translateY(0.03em);
 }
 
 /* Previous Sessions Accordion */
@@ -3504,6 +3503,7 @@ img {
   height: 17px;
   display: block;
   flex-shrink: 0;
+  transform: translateY(0.03em);
 }
 
 .pay-method-btn.is-selected {
@@ -3639,6 +3639,7 @@ img {
   height: 13px;
   display: block;
   flex-shrink: 0;
+  transform: translateY(0.03em);
 }
 
 .join-success-view {
