@@ -3708,6 +3708,77 @@ img {
   color: var(--accent);
 }
 
+.pay-method-later-wrap {
+  margin-top: -4px;
+  margin-bottom: 12px;
+}
+
+.pay-method-btn--later {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  justify-content: center;
+}
+
+.pay-method-btn--later:hover {
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+}
+
+.pay-method-btn--later .MuiButton-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.pay-method-btn--later .later-hint {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.pay-method-btn--later.is-selected {
+  background: var(--amber-soft);
+  border-style: solid;
+  border-color: var(--amber-border);
+  color: var(--text-primary);
+}
+
+.pay-method-btn--later.is-selected svg {
+  color: var(--amber);
+}
+
+.later-box {
+  padding: 13px;
+  border-radius: 14px;
+  background: var(--amber-soft);
+  border: 1px solid var(--amber-border);
+  margin-bottom: 12px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.later-box svg {
+  width: 20px;
+  height: 20px;
+  color: var(--amber);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.later-box-desc {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
 .cash-box {
   padding: 13px;
   border-radius: 14px;
@@ -5782,7 +5853,7 @@ img {
             <span class="badge badge-dark">${icon(sport.id)}<span>${escapeHtml(sport.label)}</span></span>
             ${statusBadge}
           </div>
-          <h1 class="detail-title">${escapeHtml(session.title)}</h1>
+          <h1 class="detail-title">${escapeHtml(session.venueName)}</h1>
           <div class="detail-datetime">
             ${icon("calendar")}
             <span>${escapeHtml(formatDateLabel(session.date))} · ${escapeHtml(formatTime12(session.startTime))} – ${escapeHtml(formatTime12(session.endTime))}</span>
@@ -6778,7 +6849,7 @@ img {
               <span class="avatar ${p.isHost ? "avatar--accent" : ""}">${escapeHtml(getInitials(p.name))}</span>
               <div style="min-width:0">
                 <div class="roster-name">${escapeHtml(p.name)}${p.isHost ? " · Host" : ""}</div>
-                <div class="roster-sub tabular">${formatCurrency(stats.cpp)} · ${p.method === "cash" ? "Selected Cash" : "Selected UPI"}</div>
+                <div class="roster-sub tabular">${formatCurrency(stats.cpp)} · ${p.method === "cash" ? "Selected Cash" : p.method === "later" ? "Pay Later" : "Selected UPI"}</div>
                 ${p.mobile ? `<a class="roster-phone" href="tel:${escapeHtml(normalizeDigits(p.mobile))}">${escapeHtml(formatPhone(p.mobile))}</a>` : ""}
               </div>
             </div>
@@ -6820,7 +6891,8 @@ img {
               ${getLifecycleBadgeHtml(lifecycle)}
               <span class="badge badge-muted">${escapeHtml((SPORTS[session.sport] || SPORTS.football).label)}</span>
             </div>
-            <h1 class="page-title" style="font-size:22px;">${escapeHtml(session.title)}</h1>
+            <h1 class="page-title" style="font-size:22px;">${escapeHtml(session.venueName)}</h1>
+            <div class="form-hint tabular" style="margin-top:2px;">${escapeHtml(formatDateLabel(session.date))} · ${escapeHtml(formatTime12(session.startTime))} – ${escapeHtml(formatTime12(session.endTime))}</div>
           </div>
         </div>
 
@@ -7214,7 +7286,7 @@ img {
       <div class="center-dialog" role="dialog" aria-modal="true">
         <div class="dialog-icon dialog-icon--success">${icon("check")}</div>
         <h3 class="dialog-title">${isEditing ? "Changes Saved!" : "Session Published!"}</h3>
-        <p class="dialog-body"><strong>${escapeHtml(session.title)}</strong> at ${escapeHtml(session.venueName)} is ready for players in Triplicane.</p>
+        <p class="dialog-body"><strong>${escapeHtml(session.venueName)}</strong> on ${escapeHtml(formatDateLabel(session.date))} at ${escapeHtml(formatTime12(session.startTime))} is ready for players.</p>
         <div class="dialog-actions">
           <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-fullWidth MuiButton-contained MuiButton-containedPrimary btn btn-primary btn-block" id="suc-view-btn">View Session</button>
           <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-fullWidth MuiButton-soft MuiButton-softPrimary btn btn-accent-soft btn-block" id="suc-manage-btn">Manage</button>
@@ -7282,13 +7354,14 @@ img {
     if (mode === "pass") {
       const me = session.participants.find((p) => p.userId === state.profile.id);
       const isCashPass = me && me.method === "cash";
+      const isLaterPass = me && me.method === "later";
       openModal(`
         <div class="bottom-sheet" role="dialog" aria-modal="true" aria-label="Session pass">
           <div class="sheet-handle"></div>
           <div class="sheet-header">
             <div>
               <div class="sheet-title">You're on the roster</div>
-              <div class="sheet-subtitle">${escapeHtml(session.title)} · ${escapeHtml(session.venueName)}</div>
+              <div class="sheet-subtitle tabular">${escapeHtml(session.venueName)} · ${escapeHtml(formatDateLabel(session.date))}</div>
             </div>
             <button type="button" class="MuiButtonBase-root MuiIconButton-root icon-btn" data-action="close-modal" aria-label="Close" style="width:40px;height:40px;">${icon("close")}</button>
           </div>
@@ -7309,6 +7382,14 @@ img {
               <span class="form-hint">Status</span>
               ${getPaymentStatusBadgeHtml((me && me.paymentStatus) || (isCashPass ? "cash" : "pending"))}
             </div>
+            ${
+              isLaterPass
+                ? `<div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="form-hint">Payment Option</span>
+              <span style="font-size:12px;font-weight:600;color:var(--amber);">Pay Later</span>
+            </div>`
+                : ""
+            }
           </div>
           <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-fullWidth MuiButton-contained MuiButton-containedPrimary btn btn-primary btn-block" data-action="close-modal">Done</button>
         </div>
@@ -7316,13 +7397,13 @@ img {
       return;
     }
 
-    let selectedMethod = hasUpi ? "upi" : "cash";
+    let selectedMethod = hasUpi ? "upi" : session.allowCash ? "cash" : "later";
     const mem = loadRememberedLogin();
     let playerName = state.profile.signedOut ? (mem.name || "") : (state.profile.name || mem.name || "");
     let playerMobile = state.profile.signedOut ? (mem.mobile || "") : (state.profile.mobile || mem.mobile || "");
 
     function renderPaymentPanel() {
-      // STRICT RULE: If Cash is selected, NEVER render any UPI ID, UPI mobile, or QR code.
+      // STRICT RULE: If Cash or Pay Later is selected, NEVER render any UPI ID, UPI mobile, or QR code.
       if (selectedMethod === "cash") {
         return `
           <div class="cash-box" id="join-cash-panel">
@@ -7330,6 +7411,18 @@ img {
             <div>
               <div class="cash-box-title">Pay ${formatCurrency(cpp)} in Cash</div>
               <div class="cash-box-desc">Bring exact cash and pay the host (${escapeHtml(session.hostName)}) directly at ${escapeHtml(session.venueName)} before kickoff.</div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (selectedMethod === "later") {
+        return `
+          <div class="later-box" id="join-later-panel">
+            ${icon("clock")}
+            <div>
+              <div class="cash-box-title">Join now, pay ${formatCurrency(cpp)} later</div>
+              <div class="later-box-desc">Paying via UPI upfront is recommended. Your spot will be saved as Pending — please settle your share with ${escapeHtml(session.hostName)} before the game.</div>
             </div>
           </div>
         `;
@@ -7387,8 +7480,10 @@ img {
     }
 
     function renderSheetContent() {
-      const methodsHtml = session.allowCash
-        ? `
+      const methodsHtml = `
+        ${
+          session.allowCash
+            ? `
           <div class="pay-method-grid">
             <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium pay-method-btn ${selectedMethod === "upi" ? "is-selected" : ""}" data-pay-method="upi">
               ${muiIconSlot("upi", "start")}<span class="MuiButton-label">Pay via UPI</span>
@@ -7398,20 +7493,27 @@ img {
             </button>
           </div>
         `
-        : `
+            : `
           <div class="pay-method-grid pay-method-grid--single">
-            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium pay-method-btn is-selected" data-pay-method="upi">
-              ${muiIconSlot("upi", "start")}<span class="MuiButton-label">Pay via UPI (UPI Only)</span>
+            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium pay-method-btn ${selectedMethod === "upi" ? "is-selected" : ""}" data-pay-method="upi">
+              ${muiIconSlot("upi", "start")}<span class="MuiButton-label">Pay via UPI (Recommended)</span>
             </button>
           </div>
-        `;
+        `
+        }
+        <div class="pay-method-later-wrap">
+          <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall pay-method-btn pay-method-btn--later ${selectedMethod === "later" ? "is-selected" : ""}" data-pay-method="later">
+            ${muiIconSlot("clock", "start")}<span class="MuiButton-label">Pay Later</span><span class="later-hint">· Less recommended</span>
+          </button>
+        </div>
+      `;
 
       openModal(`
         <div class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="join-sheet-title">
           <div class="sheet-handle"></div>
           <div class="sheet-header">
             <div>
-              <h2 class="sheet-title" id="join-sheet-title">Join ${escapeHtml(session.title)}</h2>
+              <h2 class="sheet-title" id="join-sheet-title">Join at ${escapeHtml(session.venueName)}</h2>
               <div class="sheet-subtitle tabular">${escapeHtml(formatDateLabel(session.date))} · ${formatCurrency(cpp)} per player</div>
             </div>
             <button type="button" class="MuiButtonBase-root MuiIconButton-root icon-btn" data-action="close-modal" aria-label="Close" style="width:40px;height:40px;">${icon("close")}</button>
@@ -7545,7 +7647,7 @@ img {
                 <div class="join-success-view">
                   <div class="dialog-icon dialog-icon--success">${icon("check")}</div>
                   <h2 class="dialog-title">You're on the roster!</h2>
-                  <p class="dialog-body">See you at <strong>${escapeHtml(liveSession.venueName)}</strong> on ${escapeHtml(formatDateLabel(liveSession.date))} at ${escapeHtml(formatTime12(liveSession.startTime))}. Payment status: <strong>${selectedMethod === "cash" ? "Cash" : "Pending"}</strong>.</p>
+                  <p class="dialog-body">See you at <strong>${escapeHtml(liveSession.venueName)}</strong> on ${escapeHtml(formatDateLabel(liveSession.date))} at ${escapeHtml(formatTime12(liveSession.startTime))}. Payment status: <strong>${selectedMethod === "cash" ? "Cash" : selectedMethod === "later" ? "Pending (Pay Later)" : "Pending"}</strong>.</p>
                   <div class="dialog-actions-row">
                     <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary" id="joined-mysess-btn">My Sessions</button>
                     <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-contained MuiButton-containedPrimary btn btn-primary" data-action="close-modal">Done</button>
@@ -7771,7 +7873,7 @@ img {
     openConfirmDialog({
       tone: "danger",
       title: "Cancel this session?",
-      body: `<strong>${escapeHtml(session.title)}</strong> will be marked as Cancelled and moved to Previous Sessions.`,
+      body: `<strong>${escapeHtml(session.venueName)}</strong> (${escapeHtml(formatDateLabel(session.date))}) will be marked as Cancelled and moved to Previous Sessions.`,
       confirmLabel: "Cancel Session",
       onConfirm: () => {
         const prev = session.status;
@@ -7795,7 +7897,7 @@ img {
     openConfirmDialog({
       tone: "warning",
       title: "Close & archive session?",
-      body: `Closing archives <strong>${escapeHtml(session.title)}</strong> in Previous Sessions. <strong>Outstanding Pending or Cash payments will NOT be automatically marked as Paid</strong> — you can still update player payment statuses manually after archiving.`,
+      body: `Closing archives <strong>${escapeHtml(session.venueName)}</strong> (${escapeHtml(formatDateLabel(session.date))}) in Previous Sessions. <strong>Outstanding Pending or Cash payments will NOT be automatically marked as Paid</strong> — you can still update player payment statuses manually after archiving.`,
       confirmLabel: "Close & Archive",
       onConfirm: () => {
         const prev = session.status;
