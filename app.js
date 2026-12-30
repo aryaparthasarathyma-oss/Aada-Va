@@ -135,6 +135,35 @@
   let isLoading = true;
   let isOffline = typeof navigator !== "undefined" ? !navigator.onLine : false;
 
+  function syncProfileUpiFromHostDraft(d) {
+    if (!d) return false;
+    let changed = false;
+    const nextUpiId = String(d.upiId || "").trim();
+    const nextUpiMobile = String(d.upiMobile || "").trim();
+    const nextQr = d.qrDataUrl || "";
+    if (nextUpiId && nextUpiId !== (state.profile.upiId || "")) {
+      state.profile.upiId = nextUpiId;
+      changed = true;
+    }
+    if (nextUpiMobile && nextUpiMobile !== (state.profile.upiMobile || "")) {
+      state.profile.upiMobile = nextUpiMobile;
+      changed = true;
+    }
+    if (nextQr && nextQr !== (state.profile.qrDataUrl || "")) {
+      state.profile.qrDataUrl = nextQr;
+      changed = true;
+    }
+    if (changed) saveState(state);
+    return changed;
+  }
+
+  function autofillHostDraftFromProfile(d) {
+    if (!d || ui.editingSessionId) return;
+    if (!d.upiId && state.profile.upiId) d.upiId = state.profile.upiId;
+    if (!d.upiMobile && state.profile.upiMobile) d.upiMobile = state.profile.upiMobile;
+    if (!d.qrDataUrl && state.profile.qrDataUrl) d.qrDataUrl = state.profile.qrDataUrl;
+  }
+
   async function syncFromDatabase(showFeedback = false) {
     isOffline = typeof navigator !== "undefined" ? !navigator.onLine : false;
     isLoading = true;
@@ -150,8 +179,38 @@
         try {
           const remoteProf = await DB.fetchProfileByMobile(state.profile.mobile);
           if (remoteProf) {
-            state.profile = { ...state.profile, ...remoteProf, signedOut: false };
-            saveState(state);
+            const mergedUpiId = remoteProf.upiId || state.profile.upiId || "";
+            const mergedUpiMobile = remoteProf.upiMobile || state.profile.upiMobile || "";
+            state.profile = {
+              ...state.profile,
+              ...remoteProf,
+              name: state.profile.name || remoteProf.name,
+              upiId: mergedUpiId,
+              upiMobile: mergedUpiMobile,
+              qrDataUrl: state.profile.qrDataUrl || "",
+              signedOut: false,
+            };
+            if ((mergedUpiId && !remoteProf.upiId) || (mergedUpiMobile && !remoteProf.upiMobile)) {
+              DB.upsertProfile(state.profile).catch(() => {});
+            }
+          } else {
+            await DB.upsertProfile(state.profile);
+          }
+
+          // Restore saved QR code from the player's latest hosted session if missing locally
+          if (!state.profile.qrDataUrl) {
+            const hostedWithQr = rows
+              .slice()
+              .reverse()
+              .find((s) => s.hostId === state.profile.id && s.qrDataUrl);
+            if (hostedWithQr) {
+              state.profile.qrDataUrl = hostedWithQr.qrDataUrl;
+            }
+          }
+
+          saveState(state);
+          if (ui.hostForm && !ui.editingSessionId) {
+            autofillHostDraftFromProfile(ui.hostForm);
           }
         } catch (err) {}
       }
@@ -1303,6 +1362,7 @@
     if (!ui.hostForm) ui.hostForm = createEmptyHostDraft(null);
     const d = ui.hostForm;
     const isEditing = Boolean(ui.editingSessionId);
+    if (!isEditing) autofillHostDraftFromProfile(d);
     const errs = d.errors || {};
     const costNum = Math.max(0, Number(d.totalCost) || 0);
     const rawCap = Number(d.capacity);
@@ -2063,7 +2123,7 @@
               <span class="settings-icon">${icon("upi")}</span>
               <div>
                 <div class="settings-title">Edit Profile & Default UPI</div>
-                <div class="settings-desc">${escapeHtml(p.upiId || "Add default UPI ID & mobile")}</div>
+                <div class="settings-desc">${escapeHtml(p.upiId || p.upiMobile || (p.qrDataUrl ? "Default QR saved" : "Add default UPI ID, mobile, or QR"))}</div>
               </div>
             </div>
             <span style="color:var(--text-muted);width:18px;height:18px;display:inline-flex;">${icon("chevronRight")}</span>
@@ -2816,6 +2876,11 @@
       state.profile.upiId = document.getElementById("prof-upi").value.trim();
       state.profile.upiMobile = document.getElementById("prof-upi-mobile").value.trim();
       state.profile.qrDataUrl = draftQr;
+      if (ui.hostForm && !ui.editingSessionId) {
+        ui.hostForm.upiId = state.profile.upiId;
+        ui.hostForm.upiMobile = state.profile.upiMobile;
+        ui.hostForm.qrDataUrl = state.profile.qrDataUrl;
+      }
       saveRememberedLogin(nameVal, mobFormatted, state.profile.rememberMe !== false);
       state.sessions.forEach((s) => {
         if (s.hostId === state.profile.id) {
@@ -3464,6 +3529,13 @@
 
     const formatted = formatPhone(digits);
     const remember = remEl ? remEl.checked : true;
+    const prevDigits = normalizeDigits(state.profile.mobile);
+    if (prevDigits && prevDigits !== digits) {
+      state.profile.upiId = "";
+      state.profile.upiMobile = "";
+      state.profile.qrDataUrl = "";
+      ui.hostForm = null;
+    }
     state.profile.id = getUserIdForMobile(digits);
     state.profile.name = cleanName;
     state.profile.mobile = formatted;
@@ -3471,11 +3543,6 @@
     state.profile.signedOut = false;
     saveRememberedLogin(cleanName, formatted, remember);
     saveState(state);
-    DB.upsertProfile(state.profile).catch((err) => {
-      if (err && err.code === "DATA_API_DISABLED") {
-        showToast("Enable Data API in WoWSQL to sync profiles", "warning");
-      }
-    });
     ui.view = "explore";
     render();
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -3584,6 +3651,7 @@
       return;
     }
 
+    const upiSavedToProfile = syncProfileUpiFromHostDraft(d);
     const submitBtn = e.target.querySelector('button[type="submit"]');
     if (submitBtn) submitBtn.disabled = true;
 
@@ -3599,6 +3667,9 @@
         ui.editingSessionId = null;
         ui.hostForm = null;
         render();
+        if (upiSavedToProfile) {
+          showToast("UPI details saved to your profile for future games", "info");
+        }
         openHostSuccessModal(savedSession, isEditing);
       } catch (err) {
         if (submitBtn) submitBtn.disabled = false;
