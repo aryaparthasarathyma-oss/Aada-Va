@@ -1537,19 +1537,23 @@
               </label>
             </div>
 
+            <div class="form-hint" style="margin-bottom:12px;">
+              Provide at least one UPI option so players can pay<span class="required-star">*</span>
+            </div>
+
             <div class="form-group">
               <label for="host-upi-id" class="form-label">UPI ID</label>
-              <input type="text" id="host-upi-id" class="form-input" placeholder="e.g., name@okaxis" value="${escapeHtml(d.upiId)}" />
+              <input type="text" id="host-upi-id" class="form-input ${errs.payment ? "is-invalid" : ""}" placeholder="e.g., name@okaxis" value="${escapeHtml(d.upiId)}" />
             </div>
 
             <div class="form-group">
               <label for="host-upi-mobile" class="form-label">UPI-linked Mobile Number</label>
-              <input type="tel" id="host-upi-mobile" class="form-input tabular" placeholder="e.g., 98401 44512" value="${escapeHtml(d.upiMobile)}" />
+              <input type="tel" id="host-upi-mobile" class="form-input tabular ${errs.payment ? "is-invalid" : ""}" placeholder="e.g., 98401 44512" value="${escapeHtml(d.upiMobile)}" />
             </div>
 
             <div class="form-group">
               <div class="form-label">UPI QR Code</div>
-              <div class="qr-upload-box">${qrBlock}</div>
+              <div class="qr-upload-box" style="${errs.payment ? "border-color:var(--red);" : ""}">${qrBlock}</div>
             </div>
 
             <div class="form-error ${errs.payment ? "is-visible" : ""}" id="err-payment">${escapeHtml(errs.payment || "")}</div>
@@ -1605,8 +1609,8 @@
       errors.capacity = "Capacity must be between 2 and 40.";
     }
     const hasUpi = Boolean(d.upiId.trim() || d.upiMobile.trim() || d.qrDataUrl);
-    if (!d.allowCash && !hasUpi) {
-      errors.payment = "Enable Cash or add at least one UPI detail (UPI ID, mobile, or QR).";
+    if (!hasUpi) {
+      errors.payment = "Please add at least one UPI option (UPI ID, UPI-linked mobile number, or QR code) so players can pay.";
     }
     return errors;
   }
