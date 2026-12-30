@@ -48,10 +48,10 @@ module.exports = async function handler(req, res) {
     return;
   }
 
-  // Forward all query parameters except "table"
+  // Forward all PostgREST query parameters except internal ones ("table", "_vercel_*", etc.)
   const qs = new URLSearchParams();
   Object.keys(req.query || {}).forEach((key) => {
-    if (key === "table") return;
+    if (key === "table" || key.startsWith("_vercel") || key.startsWith("x-vercel")) return;
     const val = req.query[key];
     if (Array.isArray(val)) {
       val.forEach((v) => qs.append(key, String(v)));
