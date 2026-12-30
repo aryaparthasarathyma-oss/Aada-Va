@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450">
+  <defs>
+    <linearGradient id="cSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#050811"/>
+      <stop offset="60%" stop-color="#0a1223"/>
+      <stop offset="100%" stop-color="#101b33"/>
+    </linearGradient>
+    <linearGradient id="cTurf" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0a2920"/>
+      <stop offset="50%" stop-color="#0f3c2d"/>
+      <stop offset="100%" stop-color="#08241b"/>
+    </linearGradient>
+    <linearGradient id="cPitch" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1d5b3e"/>
+      <stop offset="100%" stop-color="#14442e"/>
+    </linearGradient>
+    <linearGradient id="cBeam" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#f0f9ff" stop-opacity="0.28"/>
+      <stop offset="65%" stop-color="#bae6fd" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#0a1223" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="cOrange" cx="0.5" cy="0.56" r="0.52">
+      <stop offset="0%" stop-color="#ff6200" stop-opacity="0.24"/>
+      <stop offset="60%" stop-color="#ff6200" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#ff6200" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="cageMesh" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <path d="M0 0V14M0 0H14" stroke="#64748b" stroke-opacity="0.24" stroke-width="0.9"/>
+    </pattern>
+    <filter id="cGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+  </defs>
+
+  <!-- Night Sky -->
+  <rect width="800" height="450" fill="url(#cSky)"/>
+  <rect width="800" height="450" fill="url(#cOrange)"/>
+
+  <!-- Box Cricket Cage Overhead Roof & Net Walls -->
+  <polygon points="0,0 800,0 710,165 90,165" fill="url(#cageMesh)" opacity="0.65"/>
+  <polygon points="90,165 710,165 710,232 90,232" fill="url(#cageMesh)" opacity="0.85"/>
+  <polygon points="0,0 90,165 90,232 0,340" fill="url(#cageMesh)" opacity="0.72"/>
+  <polygon points="800,0 710,165 710,232 800,340" fill="url(#cageMesh)" opacity="0.72"/>
+
+  <!-- Steel Cage Beams -->
+  <g stroke="#1e293b" stroke-width="4" fill="none">
+    <line x1="90" y1="165" x2="710" y2="165"/>
+    <line x1="90" y1="165" x2="90" y2="232"/>
+    <line x1="710" y1="165" x2="710" y2="232"/>
+    <line x1="0" y1="0" x2="90" y2="165"/>
+    <line x1="800" y1="0" x2="710" y2="165"/>
+    <line x1="280" y1="165" x2="280" y2="232"/>
+    <line x1="520" y1="165" x2="520" y2="232"/>
+  </g>
+
+  <!-- Overhead Floodlight Fixtures & Cones -->
+  <g>
+    <polygon points="220,58 370,430 60,430" fill="url(#cBeam)"/>
+    <polygon points="400,48 560,430 240,430" fill="url(#cBeam)"/>
+    <polygon points="580,58 740,430 430,430" fill="url(#cBeam)"/>
+
+    <rect x="172" y="50" width="96" height="10" rx="4" fill="#f8fafc" filter="url(#cGlow)"/>
+    <rect x="172" y="52" width="96" height="6" rx="3" fill="#ffffff"/>
+    <rect x="348" y="42" width="104" height="10" rx="4" fill="#f8fafc" filter="url(#cGlow)"/>
+    <rect x="348" y="44" width="104" height="6" rx="3" fill="#ffffff"/>
+    <rect x="532" y="50" width="96" height="10" rx="4" fill="#f8fafc" filter="url(#cGlow)"/>
+    <rect x="532" y="52" width="96" height="6" rx="3" fill="#ffffff"/>
+  </g>
+
+  <!-- Electric Orange LED boundary cushion -->
+  <rect x="0" y="226" width="800" height="8" fill="#0f172a"/>
+  <line x1="90" y1="229" x2="710" y2="229" stroke="#ff6200" stroke-width="3" stroke-opacity="0.9"/>
+  <line x1="90" y1="229" x2="710" y2="229" stroke="#ff6200" stroke-width="11" stroke-opacity="0.24" filter="url(#cGlow)"/>
+
+  <!-- Box Cricket Outfield Turf -->
+  <rect x="0" y="232" width="800" height="218" fill="url(#cTurf)"/>
+
+  <!-- Central Pitch Strip -->
+  <polygon points="344,234 456,234 504,450 296,450" fill="url(#cPitch)"/>
+  <ellipse cx="400" cy="316" rx="190" ry="48" fill="#a7f3d0" opacity="0.06" filter="url(#cGlow)"/>
+
+  <!-- Crisp White Crease Markings -->
+  <g stroke="#f8fafc" stroke-opacity="0.86" stroke-width="2.6" fill="none">
+    <!-- Far popping crease -->
+    <line x1="330" y1="258" x2="470" y2="258"/>
+    <!-- Far bowling crease -->
+    <line x1="350" y1="246" x2="450" y2="246"/>
+    <!-- Near popping crease -->
+    <line x1="274" y1="362" x2="526" y2="362"/>
+    <!-- Near bowling & return creases -->
+    <line x1="306" y1="388" x2="494" y2="388"/>
+    <line x1="306" y1="362" x2="306" y2="412"/>
+    <line x1="494" y1="362" x2="494" y2="412"/>
+  </g>
+
+  <!-- Far Stumps -->
+  <g fill="#f59e0b" opacity="0.9">
+    <rect x="389" y="220" width="3.5" height="26" rx="1"/>
+    <rect x="398.2" y="220" width="3.5" height="26" rx="1"/>
+    <rect x="407.5" y="220" width="3.5" height="26" rx="1"/>
+    <rect x="389" y="218" width="22" height="2.4" rx="1" fill="#fde68a"/>
+  </g>
+
+  <!-- Hero Foreground Wooden Stumps & Bails -->
+  <g>
+    <!-- Long dramatic stadium shadow -->
+    <polygon points="368,388 432,388 468,426 392,426" fill="#041510" opacity="0.5"/>
+    <!-- Stumps -->
+    <rect x="372" y="294" width="9" height="96" rx="3" fill="#fbbf24" stroke="#b45309" stroke-width="1"/>
+    <rect x="395.5" y="294" width="9" height="96" rx="3" fill="#f59e0b" stroke="#b45309" stroke-width="1"/>
+    <rect x="419" y="294" width="9" height="96" rx="3" fill="#fbbf24" stroke="#b45309" stroke-width="1"/>
+    <!-- Highlight strips -->
+    <rect x="374" y="296" width="2.5" height="92" rx="1" fill="#fef3c7" opacity="0.55"/>
+    <rect x="397.5" y="296" width="2.5" height="92" rx="1" fill="#fef3c7" opacity="0.5"/>
+    <rect x="421" y="296" width="2.5" height="92" rx="1" fill="#fef3c7" opacity="0.55"/>
+    <!-- Glowing LED bails accent -->
+    <rect x="374" y="290" width="25" height="5" rx="2" fill="#ff6200" filter="url(#cGlow)"/>
+    <rect x="401" y="290" width="25" height="5" rx="2" fill="#ff6200" filter="url(#cGlow)"/>
+    <rect x="374" y="290.5" width="25" height="4" rx="2" fill="#fff7ed"/>
+    <rect x="401" y="290.5" width="25" height="4" rx="2" fill="#fff7ed"/>
+  </g>
+
+  <!-- Leather Cricket Ball foreground -->
+  <g transform="translate(322, 376)">
+    <ellipse cx="2" cy="11" rx="13" ry="4" fill="#030f0b" opacity="0.68"/>
+    <circle cx="0" cy="0" r="12" fill="#dc2626"/>
+    <circle cx="-3" cy="-4" r="4" fill="#fca5a5" opacity="0.5"/>
+    <path d="M-8,-8 Q0,0 8,8" fill="none" stroke="#fef2f2" stroke-width="1.6" stroke-dasharray="2.5 2"/>
+  </g>
+</svg>
