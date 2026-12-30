@@ -903,7 +903,7 @@
               ${triplicaneMapSvg(session.venueName, session.mapX, session.mapY)}
             </div>
             <a class="btn btn-secondary btn-block" href="${buildMapsUrl(session.venueName + " " + session.venueLocation)}" target="_blank" rel="noopener noreferrer">
-              ${icon("external")}<span>Open in Google Maps</span>
+              ${icon("external")}<span>Open in OpenStreetMap</span>
             </a>
           </section>
 
@@ -970,37 +970,121 @@
   /* ========================================================================
      View 3: Host Form — Create & Edit Session
      ======================================================================== */
+  /* OpenStreetMap Nominatim live location search (zero API key, no Google API) */
+  let osmTimer = null;
+  let osmAbort = null;
+  let osmResults = [];
+  let osmStatus = "idle"; // idle | loading | ready | empty | error
+
+  function latLonToMapCoords(lat, lon) {
+    // Softly project Chennai / Triplicane bounding box onto SVG viewBox (420x220)
+    const minLon = 80.268, maxLon = 80.285;
+    const minLat = 13.050, maxLat = 13.068;
+    const nx = (Number(lon) - minLon) / (maxLon - minLon);
+    const ny = 1 - (Number(lat) - minLat) / (maxLat - minLat);
+    if (!Number.isFinite(nx) || !Number.isFinite(ny)) return { x: 210, y: 110 };
+    return {
+      x: Math.round(Math.min(300, Math.max(46, 46 + nx * 254))),
+      y: Math.round(Math.min(190, Math.max(36, 36 + ny * 154))),
+    };
+  }
+
   function renderVenueDropdownList(query) {
-    const q = (query || "").trim().toLowerCase();
-    const matches = TRIPLICANE_VENUES.filter(
-      (v) =>
-        !q ||
-        v.name.toLowerCase().includes(q) ||
-        v.area.toLowerCase().includes(q) ||
-        v.address.toLowerCase().includes(q)
-    );
-    if (matches.length === 0) {
+    const q = (query || "").trim();
+    if (q.length < 2) {
       return `
         <div style="padding:14px 12px;text-align:center;">
-          <div style="font-size:13px;font-weight:600;color:var(--text-primary);margin-bottom:3px;">No matching Triplicane venue</div>
-          <div class="form-hint" style="margin-bottom:8px;">Keep your custom address above or check it on Google Maps.</div>
+          <div style="font-size:13px;font-weight:600;color:var(--text-primary);margin-bottom:3px;">Search with OpenStreetMap</div>
+          <div class="form-hint">Type at least 2 characters (e.g., Marina Beach, Chepauk, Mylapore).</div>
+        </div>
+      `;
+    }
+    if (osmStatus === "loading") {
+      return `
+        <div style="padding:16px 12px;text-align:center;">
+          <div class="form-hint">Searching OpenStreetMap…</div>
+        </div>
+      `;
+    }
+    if (osmStatus === "error") {
+      return `
+        <div style="padding:14px 12px;text-align:center;">
+          <div style="font-size:13px;font-weight:600;color:var(--text-primary);margin-bottom:3px;">Couldn't reach OpenStreetMap</div>
+          <div class="form-hint" style="margin-bottom:8px;">Check your connection or keep the address typed above.</div>
+          <button type="button" class="btn btn-secondary btn-sm" data-action="close-venue-dropdown">Use typed address</button>
+        </div>
+      `;
+    }
+    if (osmResults.length === 0) {
+      return `
+        <div style="padding:14px 12px;text-align:center;">
+          <div style="font-size:13px;font-weight:600;color:var(--text-primary);margin-bottom:3px;">No locations found</div>
+          <div class="form-hint" style="margin-bottom:8px;">Try a broader street or area name, or keep your custom address.</div>
           <button type="button" class="btn btn-secondary btn-sm" data-action="close-venue-dropdown">Use custom address</button>
         </div>
       `;
     }
-    return matches
-      .map(
-        (v) => `
-      <button type="button" class="venue-option" data-action="select-venue" data-venue-id="${v.id}">
+    return osmResults
+      .map((item, idx) => {
+        const shortName = item.name || (item.display_name || "").split(",")[0].trim() || "Location";
+        const addr = item.display_name || "";
+        return `
+      <button type="button" class="venue-option" data-action="select-osm-venue" data-osm-idx="${idx}">
         ${icon("pin")}
         <span>
-          <div class="venue-option-name">${escapeHtml(v.name)} · ${escapeHtml(v.area)}</div>
-          <div class="venue-option-addr">${escapeHtml(v.address)}</div>
+          <div class="venue-option-name">${escapeHtml(shortName)}</div>
+          <div class="venue-option-addr">${escapeHtml(addr)}</div>
         </span>
       </button>
-    `
-      )
+    `;
+      })
       .join("");
+  }
+
+  function triggerOsmSearch(query) {
+    const q = (query || "").trim();
+    const listEl = document.getElementById("venue-dropdown-list");
+    if (osmTimer) window.clearTimeout(osmTimer);
+    if (osmAbort) {
+      try { osmAbort.abort(); } catch (err) {}
+      osmAbort = null;
+    }
+    if (q.length < 2) {
+      osmStatus = "idle";
+      osmResults = [];
+      if (listEl) listEl.innerHTML = renderVenueDropdownList(q);
+      return;
+    }
+    osmStatus = "loading";
+    if (listEl) listEl.innerHTML = renderVenueDropdownList(q);
+
+    osmTimer = window.setTimeout(async () => {
+      osmAbort = new AbortController();
+      const params = new URLSearchParams({
+        format: "jsonv2",
+        limit: "6",
+        addressdetails: "1",
+        countrycodes: "in",
+        viewbox: "80.18,13.15,80.32,12.96",
+        q,
+      });
+      try {
+        const res = await fetch("https://nominatim.openstreetmap.org/search?" + params.toString(), {
+          signal: osmAbort.signal,
+          headers: { Accept: "application/json" },
+        });
+        if (!res.ok) throw new Error("OSM HTTP " + res.status);
+        const data = await res.json();
+        osmResults = Array.isArray(data) ? data : [];
+        osmStatus = osmResults.length > 0 ? "ready" : "empty";
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+        osmResults = [];
+        osmStatus = "error";
+      }
+      const targetList = document.getElementById("venue-dropdown-list");
+      if (targetList) targetList.innerHTML = renderVenueDropdownList(q);
+    }, 320);
   }
 
   function formatLongDate(isoDate) {
@@ -1303,19 +1387,19 @@
             </div>
 
             <div class="form-group">
-              <label for="host-venue-location" class="form-label">Venue Location (Google Maps Search)<span class="required-star">*</span></label>
+              <label for="host-venue-location" class="form-label">Venue Location (OpenStreetMap)<span class="required-star">*</span></label>
               <div class="venue-combo" id="venue-combo">
                 <input
                   type="text"
                   id="host-venue-location"
                   class="form-input ${errs.venueLocation ? "is-invalid" : ""}"
-                  placeholder="Search Triplicane venues or enter address..."
+                  placeholder="Type any place, street, or turf in Chennai..."
                   value="${escapeHtml(d.venueLocation)}"
                   autocomplete="off"
                 />
                 <div class="venue-dropdown ${ui.venueDropdownOpen ? "is-open" : ""}" id="venue-dropdown" role="listbox">
                   <div class="venue-dropdown-header">
-                    <span class="venue-dropdown-title">Triplicane Venues</span>
+                    <span class="venue-dropdown-title">OpenStreetMap Results</span>
                     <button type="button" class="dropdown-close-pill" data-action="close-venue-dropdown" aria-label="Close venue suggestions">
                       <span>Close</span>
                       ${icon("close")}
@@ -1329,11 +1413,11 @@
               <a
                 id="verify-maps-link"
                 class="verify-maps-link"
-                href="${buildMapsUrl((d.venueName ? d.venueName + " " : "") + (d.venueLocation || "Triplicane Chennai"))}"
+                href="${d.lat && d.lon ? `https://www.openstreetmap.org/?mlat=${encodeURIComponent(d.lat)}&mlon=${encodeURIComponent(d.lon)}#map=17/${encodeURIComponent(d.lat)}/${encodeURIComponent(d.lon)}` : buildMapsUrl((d.venueName ? d.venueName + " " : "") + (d.venueLocation || "Triplicane Chennai"))}"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                ${icon("external")}<span>Verify location on Google Maps</span>
+                ${icon("external")}<span>View on OpenStreetMap</span>
               </a>
               <div class="form-error ${errs.venueLocation ? "is-visible" : ""}" id="err-venueLocation">${escapeHtml(errs.venueLocation || "")}</div>
             </div>
@@ -1494,7 +1578,11 @@
     const d = ui.hostForm;
     const link = document.getElementById("verify-maps-link");
     if (!d || !link) return;
-    link.href = buildMapsUrl((d.venueName ? d.venueName + " " : "") + (d.venueLocation || "Triplicane Chennai"));
+    if (d.lat && d.lon) {
+      link.href = `https://www.openstreetmap.org/?mlat=${encodeURIComponent(d.lat)}&mlon=${encodeURIComponent(d.lon)}#map=17/${encodeURIComponent(d.lat)}/${encodeURIComponent(d.lon)}`;
+    } else {
+      link.href = buildMapsUrl((d.venueName ? d.venueName + " " : "") + (d.venueLocation || "Triplicane Chennai"));
+    }
   }
 
   function validateHostForm(d) {
@@ -2940,20 +3028,30 @@
         if (dd) dd.classList.remove("is-open");
         break;
 
-      case "select-venue": {
-        const vid = actEl.getAttribute("data-venue-id");
-        const v = TRIPLICANE_VENUES.find((item) => item.id === vid);
-        if (v && ui.hostForm) {
-          ui.hostForm.venueLocation = v.address;
-          ui.hostForm.mapX = v.mapX;
-          ui.hostForm.mapY = v.mapY;
+      case "select-osm-venue": {
+        const idx = Number(actEl.getAttribute("data-osm-idx"));
+        const item = osmResults[idx];
+        if (item && ui.hostForm) {
+          const shortName = item.name || (item.display_name || "").split(",")[0].trim() || "Venue";
+          const addr = item.display_name || shortName;
+          const coords = latLonToMapCoords(item.lat, item.lon);
+          ui.hostForm.venueLocation = addr;
+          ui.hostForm.lat = item.lat;
+          ui.hostForm.lon = item.lon;
+          ui.hostForm.mapX = coords.x;
+          ui.hostForm.mapY = coords.y;
           if (!ui.hostForm.venueName.trim()) {
-            ui.hostForm.venueName = v.name;
+            ui.hostForm.venueName = shortName;
             const vnEl = document.getElementById("host-venue-name");
-            if (vnEl) vnEl.value = v.name;
+            if (vnEl) vnEl.value = shortName;
           }
           const locEl = document.getElementById("host-venue-location");
-          if (locEl) locEl.value = v.address;
+          if (locEl) {
+            locEl.value = addr;
+            locEl.classList.remove("is-invalid");
+          }
+          const errEl = document.getElementById("err-venueLocation");
+          if (errEl) errEl.classList.remove("is-visible");
           ui.venueDropdownOpen = false;
           const ddEl = document.getElementById("venue-dropdown");
           if (ddEl) ddEl.classList.remove("is-open");
@@ -3111,12 +3209,15 @@
     }
   });
 
-  /* Focus opens venue dropdown */
+  /* Focus opens venue dropdown and refreshes OpenStreetMap suggestions */
   document.addEventListener("focusin", (e) => {
     if (e.target.id === "host-venue-location") {
       ui.venueDropdownOpen = true;
       const dd = document.getElementById("venue-dropdown");
       if (dd) dd.classList.add("is-open");
+      if (e.target.value.trim().length >= 2 && osmStatus === "idle") {
+        triggerOsmSearch(e.target.value);
+      }
     }
   });
 
@@ -3146,11 +3247,12 @@
       updateVerifyMapsLink();
     } else if (target.id === "host-venue-location") {
       ui.hostForm.venueLocation = target.value;
+      ui.hostForm.lat = "";
+      ui.hostForm.lon = "";
       ui.venueDropdownOpen = true;
       const dd = document.getElementById("venue-dropdown");
-      const list = document.getElementById("venue-dropdown-list");
       if (dd) dd.classList.add("is-open");
-      if (list) list.innerHTML = renderVenueDropdownList(target.value);
+      triggerOsmSearch(target.value);
       updateVerifyMapsLink();
     } else if (target.id === "host-date") {
       ui.hostForm.date = target.value;
@@ -3310,18 +3412,9 @@
     const d = ui.hostForm;
     const isEditing = Boolean(ui.editingSessionId);
 
-    // Match map coordinates if venue matches a Triplicane preset
-    let mapX = d.mapX || 210;
-    let mapY = d.mapY || 110;
-    const preset = TRIPLICANE_VENUES.find(
-      (v) =>
-        v.name.toLowerCase() === d.venueName.trim().toLowerCase() ||
-        v.address.toLowerCase() === d.venueLocation.trim().toLowerCase()
-    );
-    if (preset) {
-      mapX = preset.mapX;
-      mapY = preset.mapY;
-    }
+    // Use OpenStreetMap selected pin coordinates directly (default center if custom address)
+    const mapX = d.mapX || 210;
+    const mapY = d.mapY || 110;
 
     let savedSession;
     if (isEditing) {
