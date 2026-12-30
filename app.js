@@ -709,9 +709,9 @@
     if (hosting) {
       actionBtn = `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-soft MuiButton-softPrimary btn btn-accent-soft btn-sm" data-action="open-manage" data-id="${session.id}">${muiIconSlot("settings", "start")}<span class="MuiButton-label">Manage</span></button>`;
     } else if (joined) {
-      footerClass = "session-card-footer session-card-footer--stacked";
+      footerClass = "session-card-footer session-card-footer--joined";
       actionBtn = `
-        <div class="action-row-2">
+        <div class="session-card-actions">
           ${
             needsPayment
               ? `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-contained MuiButton-containedPrimary btn btn-primary btn-sm" data-action="open-pay" data-id="${session.id}">${muiIconSlot("upi", "start")}<span class="MuiButton-label">Pay Now</span></button>`
