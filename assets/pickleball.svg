@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450">
+  <defs>
+    <linearGradient id="duskSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#050914"/>
+      <stop offset="46%" stop-color="#0e1b33"/>
+      <stop offset="76%" stop-color="#221e33"/>
+      <stop offset="100%" stop-color="#4d2618"/>
+    </linearGradient>
+    <linearGradient id="horizonGlow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ff6200" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#ff6200" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#ff6200" stop-opacity="0.06"/>
+    </linearGradient>
+    <linearGradient id="courtOut" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#142038"/>
+      <stop offset="100%" stop-color="#0d1527"/>
+    </linearGradient>
+    <linearGradient id="courtIn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1c3554"/>
+      <stop offset="100%" stop-color="#132640"/>
+    </linearGradient>
+    <linearGradient id="nvz" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ff6200" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#ff6200" stop-opacity="0.16"/>
+    </linearGradient>
+    <linearGradient id="poleBeam" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#e0f2fe" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="pGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="6"/>
+    </filter>
+    <pattern id="pkNet" width="10" height="10" patternUnits="userSpaceOnUse">
+      <path d="M0 0V10M0 0H10" stroke="#e2e8f0" stroke-opacity="0.35" stroke-width="0.9"/>
+    </pattern>
+  </defs>
+
+  <!-- Dusk Coastal Sky -->
+  <rect width="800" height="232" fill="url(#duskSky)"/>
+  <rect x="0" y="128" width="800" height="104" fill="url(#horizonGlow)"/>
+
+  <!-- Subtle distant coastal palms silhouette -->
+  <g stroke="#090e1c" stroke-width="4" fill="none" stroke-linecap="round">
+    <path d="M84,218 Q76,178 92,150"/>
+    <path d="M92,150 Q64,142 52,156"/>
+    <path d="M92,150 Q78,128 96,120"/>
+    <path d="M92,150 Q114,132 128,144"/>
+    <path d="M92,150 Q118,154 124,170"/>
+
+    <path d="M726,218 Q736,182 720,154"/>
+    <path d="M720,154 Q692,146 682,162"/>
+    <path d="M720,154 Q712,130 732,126"/>
+    <path d="M720,154 Q748,142 758,158"/>
+  </g>
+
+  <!-- Dusk floodlight poles -->
+  <g>
+    <polygon points="180,68 350,410 40,410" fill="url(#poleBeam)"/>
+    <polygon points="620,68 760,410 450,410" fill="url(#poleBeam)"/>
+    <line x1="180" y1="68" x2="180" y2="220" stroke="#1e293b" stroke-width="5"/>
+    <line x1="620" y1="68" x2="620" y2="220" stroke="#1e293b" stroke-width="5"/>
+    <rect x="156" y="56" width="48" height="14" rx="3" fill="#1e293b" stroke="#64748b"/>
+    <rect x="596" y="56" width="48" height="14" rx="3" fill="#1e293b" stroke="#64748b"/>
+    <rect x="162" y="60" width="36" height="6" rx="2" fill="#f8fafc" filter="url(#pGlow)"/>
+    <rect x="162" y="60" width="36" height="5" rx="2" fill="#ffffff"/>
+    <rect x="602" y="60" width="36" height="6" rx="2" fill="#f8fafc" filter="url(#pGlow)"/>
+    <rect x="602" y="60" width="36" height="5" rx="2" fill="#ffffff"/>
+  </g>
+
+  <!-- Glass/Rail Deck Fence with warm orange trim -->
+  <rect x="0" y="214" width="800" height="8" fill="#0f172a"/>
+  <rect x="0" y="219" width="800" height="2.5" fill="#ff6200" opacity="0.82"/>
+  <rect x="0" y="216" width="800" height="8" fill="#ff6200" opacity="0.22" filter="url(#pGlow)"/>
+
+  <!-- Court Outer Deck -->
+  <rect x="0" y="222" width="800" height="228" fill="url(#courtOut)"/>
+
+  <!-- Pickleball Playing Court -->
+  <polygon points="180,242 620,242 752,430 48,430" fill="url(#courtIn)"/>
+  <!-- Kitchen / Non-Volley Zone highlighted subtly in electric orange tint -->
+  <polygon points="142,298 658,298 686,338 114,338" fill="url(#nvz)"/>
+
+  <!-- Crisp Court Lines -->
+  <g stroke="#f8fafc" stroke-opacity="0.88" stroke-width="2.6" fill="none">
+    <polygon points="180,242 620,242 752,430 48,430"/>
+    <!-- NVZ lines -->
+    <line x1="142" y1="298" x2="658" y2="298"/>
+    <line x1="114" y1="338" x2="686" y2="338"/>
+    <!-- Centerlines -->
+    <line x1="400" y1="242" x2="400" y2="298"/>
+    <line x1="400" y1="338" x2="400" y2="430"/>
+  </g>
+
+  <!-- Pickleball Net -->
+  <g>
+    <rect x="122" y="314" width="556" height="8" fill="#060c18" opacity="0.5" filter="url(#pGlow)"/>
+    <rect x="132" y="264" width="6" height="58" rx="2" fill="#334155"/>
+    <rect x="662" y="264" width="6" height="58" rx="2" fill="#334155"/>
+    <rect x="138" y="268" width="524" height="44" fill="url(#pkNet)"/>
+    <rect x="138" y="266" width="524" height="5" fill="#f8fafc"/>
+    <rect x="138" y="271" width="524" height="2" fill="#ff6200"/>
+    <!-- Center strap -->
+    <rect x="397" y="266" width="6" height="46" fill="#f8fafc" opacity="0.9"/>
+  </g>
+
+  <!-- Carbon Paddle & Perforated Ball foreground right -->
+  <g transform="translate(502, 376) rotate(-18)">
+    <!-- Shadow -->
+    <ellipse cx="14" cy="22" rx="34" ry="8" fill="#050b16" opacity="0.65" filter="url(#pGlow)"/>
+    <!-- Handle -->
+    <rect x="-46" y="-5" width="34" height="10" rx="4" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+    <line x1="-40" y1="-5" x2="-36" y2="5" stroke="#ff6200" stroke-width="1.6"/>
+    <line x1="-30" y1="-5" x2="-26" y2="5" stroke="#ff6200" stroke-width="1.6"/>
+    <!-- Paddle face -->
+    <rect x="-14" y="-24" width="60" height="48" rx="14" fill="#0f172a" stroke="#ff6200" stroke-width="2.2"/>
+    <rect x="-8" y="-18" width="48" height="36" rx="10" fill="#17233a"/>
+    <circle cx="16" cy="0" r="10" fill="none" stroke="#ff6200" stroke-opacity="0.5" stroke-width="1.5"/>
+  </g>
+
+  <!-- Perforated Pickleball -->
+  <g transform="translate(454, 392)">
+    <ellipse cx="2" cy="11" rx="12" ry="4" fill="#040812" opacity="0.65"/>
+    <circle cx="0" cy="0" r="11" fill="#fb923c"/>
+    <circle cx="-3" cy="-3" r="4" fill="#fde68a" opacity="0.65"/>
+    <g fill="#7c2d12" opacity="0.72">
+      <circle cx="-4" cy="-2" r="1.4"/><circle cx="3" cy="-4" r="1.4"/>
+      <circle cx="5" cy="2" r="1.4"/><circle cx="-1" cy="5" r="1.4"/>
+      <circle cx="-6" cy="4" r="1.2"/><circle cx="1" cy="0" r="1.4"/>
+    </g>
+  </g>
+</svg>
