@@ -3836,13 +3836,12 @@ img {
   <div id="modal-root" class="modal-root" aria-hidden="true"></div>
   <script>
 /* ==========================================================================
-   Aada Va — Domain Metadata, Venues & Relative-Date Seed Data
+   Aada Va — Domain Metadata & Triplicane Venues (ZERO fake sample data)
+   All sessions, participants, and profiles come live from WoWSQL.
    ========================================================================== */
 
 (function () {
   "use strict";
-
-  const CURRENT_USER_ID = "user-karthik";
 
   const SPORTS = {
     football: {
@@ -3882,8 +3881,8 @@ img {
   const SPORT_ORDER = ["football", "badminton", "pickleball", "cricket"];
 
   /**
-   * Triplicane, Chennai venues with street addresses, Google Maps links,
-   * and coordinates aligned to our inline SVG map (viewBox 0 0 420 220).
+   * Triplicane, Chennai venue directory (locations & map pin coordinates)
+   * used for Google Maps dropdown suggestions and the Triplicane SVG map.
    */
   const TRIPLICANE_VENUES = [
     {
@@ -3955,295 +3954,299 @@ img {
     return toIsoDate(next);
   }
 
-  function getDefaultProfile() {
+  function getEmptyProfile() {
     return {
-      id: CURRENT_USER_ID,
-      name: "Karthik Rajan",
-      mobile: "98401 44512",
+      id: "",
+      name: "",
+      mobile: "",
       neighborhood: "Triplicane, Chennai",
-      memberSince: "Member since Jan 2025",
-      upiId: "karthik.triplicane@okaxis",
-      upiMobile: "98401 44512",
+      memberSince: "Member",
+      upiId: "",
+      upiMobile: "",
       reminders: true,
       defaultCashAllowed: true,
       rememberMe: true,
-      signedOut: false,
+      signedOut: true,
     };
   }
 
-  function buildSeedSessions() {
-    const now = new Date();
-    const d0 = addDays(now, 0);
-    const d1 = addDays(now, 1);
-    const d2 = addDays(now, 2);
-    const d3 = addDays(now, 3);
-    const d4 = addDays(now, 4);
-    const d5 = addDays(now, 5);
-    const dPast1 = addDays(now, -2);
-    const dPast2 = addDays(now, -7);
-
-    // Ensure today's evening session is in the future regardless of time of day
-    const todayEveningStart = now.getHours() >= 21 ? "23:00" : "20:00";
-    const todayEveningEnd = now.getHours() >= 21 ? "23:55" : "21:30";
-    const todayDate = now.getHours() >= 22 ? d1 : d0;
-
-    return [
-      {
-        id: "sess-marina-5v5",
-        sport: "football",
-        title: "5v5 Night Football",
-        venueName: "Marina Turf Arena",
-        venueLocation: "18 Wallajah Rd, Near Chepauk Stadium, Triplicane, Chennai 600005",
-        mapX: 256,
-        mapY: 54,
-        date: todayDate,
-        startTime: todayEveningStart,
-        endTime: todayEveningEnd,
-        totalCost: 1800,
-        capacity: 10,
-        allowCash: true,
-        upiId: "karthik.triplicane@okaxis",
-        upiMobile: "98401 44512",
-        qrDataUrl: "",
-        hostId: CURRENT_USER_ID,
-        hostName: "Karthik Rajan",
-        status: "active", // active | archived | cancelled
-        participants: [
-          { id: "p-101", name: "Karthik Rajan", mobile: "98401 44512", paymentStatus: "paid", method: "upi", isHost: true },
-          { id: "p-102", name: "Aravind Kumar", mobile: "98402 11840", paymentStatus: "paid", method: "upi" },
-          { id: "p-103", name: "Surya Prakash", mobile: "97901 66213", paymentStatus: "paid", method: "upi" },
-          { id: "p-104", name: "Vignesh Balaji", mobile: "98842 54910", paymentStatus: "cash", method: "cash" },
-          { id: "p-105", name: "Naveen S.", mobile: "94443 20194", paymentStatus: "pending", method: "upi" },
-          { id: "p-106", name: "Dinesh Babu", mobile: "90031 77428", paymentStatus: "paid", method: "upi" },
-          { id: "p-107", name: "Praveen Raj", mobile: "98409 88211", paymentStatus: "cash", method: "cash" },
-        ],
-      },
-      {
-        id: "sess-chepauk-smash",
-        sport: "badminton",
-        title: "Doubles Badminton Session",
-        venueName: "Chepauk Smash Club",
-        venueLocation: "42 Bells Rd, Chepauk, Triplicane, Chennai 600005",
-        mapX: 216,
-        mapY: 88,
-        date: d1,
-        startTime: "06:30",
-        endTime: "08:00",
-        totalCost: 1200,
-        capacity: 8,
-        allowCash: true,
-        upiId: "harish.smash@okicici",
-        upiMobile: "97908 22310",
-        qrDataUrl: "",
-        hostId: "host-harish",
-        hostName: "Harish Shankar",
-        status: "active",
-        participants: [
-          { id: "p-201", name: "Harish Shankar", paymentStatus: "paid", method: "upi", isHost: true },
-          { id: "p-202", name: "Karthik Rajan", userId: CURRENT_USER_ID, paymentStatus: "paid", method: "upi" },
-          { id: "p-203", name: "Divya Menon", paymentStatus: "paid", method: "upi" },
-          { id: "p-204", name: "Rohan Iyer", paymentStatus: "cash", method: "cash" },
-          { id: "p-205", name: "Meera Nair", paymentStatus: "pending", method: "upi" },
-          { id: "p-206", name: "Santhosh K.", paymentStatus: "paid", method: "upi" },
-        ],
-      },
-      {
-        id: "sess-icehouse-pb",
-        sport: "pickleball",
-        title: "Dusk Pickleball Open Play",
-        venueName: "Ice House Pickleball Deck",
-        venueLocation: "105 Bharathi Salai, Near Vivekananda House, Triplicane, Chennai 600005",
-        mapX: 274,
-        mapY: 162,
-        date: d2,
-        startTime: "18:00",
-        endTime: "19:30",
-        totalCost: 1600,
-        capacity: 8,
-        allowCash: false, // UPI Only
-        upiId: "ananya.pb@okhdfcbank",
-        upiMobile: "98840 61204",
-        qrDataUrl: "",
-        hostId: "host-ananya",
-        hostName: "Ananya Venkat",
-        status: "active",
-        participants: [
-          { id: "p-301", name: "Ananya Venkat", paymentStatus: "paid", method: "upi", isHost: true },
-          { id: "p-302", name: "Vikram Subramanian", paymentStatus: "paid", method: "upi" },
-          { id: "p-303", name: "Priya Krishnan", paymentStatus: "paid", method: "upi" },
-          { id: "p-304", name: "Siddharth R.", paymentStatus: "pending", method: "upi" },
-          { id: "p-305", name: "Shruti Ramesh", paymentStatus: "paid", method: "upi" },
-        ],
-      },
-      {
-        id: "sess-chepauk-cricket",
-        sport: "cricket",
-        title: "Night Box Cricket Match",
-        venueName: "Chepauk Box Cricket Turf",
-        venueLocation: "64 Bells Rd, Opposite University Grounds, Triplicane, Chennai 600005",
-        mapX: 196,
-        mapY: 108,
-        date: d3,
-        startTime: "19:30",
-        endTime: "21:30",
-        totalCost: 2100,
-        capacity: 14,
-        allowCash: true,
-        upiId: "ashwin.chepauk@ybl",
-        upiMobile: "94441 78022",
-        qrDataUrl: "",
-        hostId: "host-ashwin",
-        hostName: "Ashwin Murali",
-        status: "active",
-        participants: [
-          { id: "p-401", name: "Ashwin Murali", paymentStatus: "paid", method: "upi", isHost: true },
-          { id: "p-402", name: "Kiran Joseph", paymentStatus: "cash", method: "cash" },
-          { id: "p-403", name: "Balaji S.", paymentStatus: "paid", method: "upi" },
-          { id: "p-404", name: "Sathish Kumar", paymentStatus: "paid", method: "upi" },
-          { id: "p-405", name: "Manoj V.", paymentStatus: "pending", method: "upi" },
-          { id: "p-406", name: "Deepak Natarajan", paymentStatus: "paid", method: "upi" },
-          { id: "p-407", name: "Saravanan M.", paymentStatus: "cash", method: "cash" },
-          { id: "p-408", name: "Gokul R.", paymentStatus: "paid", method: "upi" },
-          { id: "p-409", name: "Raghav P.", paymentStatus: "pending", method: "upi" },
-          { id: "p-410", name: "Bharath T.", paymentStatus: "paid", method: "upi" },
-        ],
-      },
-      {
-        id: "sess-parthasarathy-7v7",
-        sport: "football",
-        title: "7v7 Turf Football",
-        venueName: "Parthasarathy Arena Turf",
-        venueLocation: "27 Big St, Near Parthasarathy Temple Tank, Triplicane, Chennai 600005",
-        mapX: 124,
-        mapY: 138,
-        date: d4,
-        startTime: "18:30",
-        endTime: "20:00",
-        totalCost: 2800,
-        capacity: 14,
-        allowCash: true,
-        upiId: "farhan.aadava@okaxis",
-        upiMobile: "90030 55419",
-        qrDataUrl: "",
-        hostId: "host-farhan",
-        hostName: "Farhan Ahmed",
-        status: "active",
-        participants: [
-          { id: "p-501", name: "Farhan Ahmed", paymentStatus: "paid", method: "upi", isHost: true },
-          { id: "p-502", name: "Imran Khan", paymentStatus: "paid", method: "upi" },
-          { id: "p-503", name: "Ajay Dev", paymentStatus: "paid", method: "upi" },
-          { id: "p-504", name: "Vishal R.", paymentStatus: "cash", method: "cash" },
-          { id: "p-505", name: "Nikhil Thomas", paymentStatus: "pending", method: "upi" },
-          { id: "p-506", name: "Yogesh K.", paymentStatus: "paid", method: "upi" },
-          { id: "p-507", name: "Sriram B.", paymentStatus: "paid", method: "upi" },
-          { id: "p-508", name: "Arjun Menon", paymentStatus: "cash", method: "cash" },
-        ],
-      },
-      {
-        id: "sess-shuttle-hub",
-        sport: "badminton",
-        title: "Doubles Badminton Session",
-        venueName: "Triplicane Shuttle Hub",
-        venueLocation: "89 Pycrofts Rd (Bharathi Salai East), Triplicane, Chennai 600005",
-        mapX: 158,
-        mapY: 168,
-        date: d5,
-        startTime: "07:00",
-        endTime: "08:30",
-        totalCost: 1000,
-        capacity: 8,
-        allowCash: false,
-        upiId: "keerthi.shuttle@okicici",
-        upiMobile: "98409 33180",
-        qrDataUrl: "",
-        hostId: "host-keerthi",
-        hostName: "Keerthi Rajendran",
-        status: "active",
-        participants: [
-          { id: "p-601", name: "Keerthi Rajendran", paymentStatus: "paid", method: "upi", isHost: true },
-          { id: "p-602", name: "Swathi K.", paymentStatus: "paid", method: "upi" },
-          { id: "p-603", name: "Lakshmi N.", paymentStatus: "paid", method: "upi" },
-          { id: "p-604", name: "Varun M.", paymentStatus: "pending", method: "upi" },
-        ],
-      },
-      // Past Session 1: Completed (past end time, still active status -> shows Edit | Close)
-      {
-        id: "sess-past-hosted-completed",
-        sport: "football",
-        title: "5v5 Night Football",
-        venueName: "Marina Turf Arena",
-        venueLocation: "18 Wallajah Rd, Near Chepauk Stadium, Triplicane, Chennai 600005",
-        mapX: 256,
-        mapY: 54,
-        date: dPast1,
-        startTime: "19:00",
-        endTime: "20:30",
-        totalCost: 1800,
-        capacity: 10,
-        allowCash: true,
-        upiId: "karthik.triplicane@okaxis",
-        upiMobile: "98401 44512",
-        qrDataUrl: "",
-        hostId: CURRENT_USER_ID,
-        hostName: "Karthik Rajan",
-        status: "active",
-        participants: [
-          { id: "p-701", name: "Karthik Rajan", paymentStatus: "paid", method: "upi", isHost: true },
-          { id: "p-702", name: "Aravind Kumar", paymentStatus: "paid", method: "upi" },
-          { id: "p-703", name: "Dinesh Babu", paymentStatus: "paid", method: "upi" },
-          { id: "p-704", name: "Surya Prakash", paymentStatus: "paid", method: "upi" },
-          { id: "p-705", name: "Vignesh Balaji", paymentStatus: "cash", method: "cash" },
-          { id: "p-706", name: "Naveen S.", paymentStatus: "pending", method: "upi" },
-          { id: "p-707", name: "Praveen Raj", paymentStatus: "paid", method: "upi" },
-          { id: "p-708", name: "Gokul R.", paymentStatus: "cash", method: "cash" },
-        ],
-      },
-      // Past Session 2: Already Archived (shows Review Payments | Details)
-      {
-        id: "sess-past-archived",
-        sport: "cricket",
-        title: "Night Box Cricket Match",
-        venueName: "Chepauk Box Cricket Turf",
-        venueLocation: "64 Bells Rd, Opposite University Grounds, Triplicane, Chennai 600005",
-        mapX: 196,
-        mapY: 108,
-        date: dPast2,
-        startTime: "20:00",
-        endTime: "22:00",
-        totalCost: 2400,
-        capacity: 12,
-        allowCash: true,
-        upiId: "karthik.triplicane@okaxis",
-        upiMobile: "98401 44512",
-        qrDataUrl: "",
-        hostId: CURRENT_USER_ID,
-        hostName: "Karthik Rajan",
-        status: "archived",
-        participants: [
-          { id: "p-801", name: "Karthik Rajan", paymentStatus: "paid", method: "upi", isHost: true },
-          { id: "p-802", name: "Ashwin Murali", paymentStatus: "paid", method: "upi" },
-          { id: "p-803", name: "Balaji S.", paymentStatus: "paid", method: "upi" },
-          { id: "p-804", name: "Deepak Natarajan", paymentStatus: "paid", method: "upi" },
-          { id: "p-805", name: "Manoj V.", paymentStatus: "pending", method: "upi" },
-          { id: "p-806", name: "Kiran Joseph", paymentStatus: "cash", method: "cash" },
-          { id: "p-807", name: "Raghav P.", paymentStatus: "paid", method: "upi" },
-          { id: "p-808", name: "Saravanan M.", paymentStatus: "paid", method: "upi" },
-          { id: "p-809", name: "Sathish Kumar", paymentStatus: "paid", method: "upi" },
-          { id: "p-810", name: "Bharath T.", paymentStatus: "paid", method: "upi" },
-        ],
-      },
-    ];
-  }
-
   window.TFC_DATA = {
-    CURRENT_USER_ID,
     SPORTS,
     SPORT_ORDER,
     TRIPLICANE_VENUES,
     toIsoDate,
     addDays,
-    getDefaultProfile,
-    buildSeedSessions,
+    getEmptyProfile,
+  };
+})();
+
+  </script>
+  <script>
+/* ==========================================================================
+   Aada Va — WoWSQL (PostgREST) Live Database Client
+   Uses ONLY the public Anon key (never commit or expose a Service Key!).
+   ========================================================================== */
+
+(function () {
+  "use strict";
+
+  const WOWSQL_URL = "https://triplicane-club-36a337bb.wowsqlconnect.com";
+  const WOWSQL_ANON_KEY = "wowsql_anon_WUG-K3vL9qABBXbzd0RYifRYdLj24r74GjJX919tws4";
+
+  function getHeaders(extra) {
+    return Object.assign(
+      {
+        apikey: WOWSQL_ANON_KEY,
+        Authorization: "Bearer " + WOWSQL_ANON_KEY,
+        "Content-Type": "application/json",
+      },
+      extra || {}
+    );
+  }
+
+  async function request(path, options) {
+    const url = WOWSQL_URL + "/rest/v1/" + path;
+    const res = await fetch(url, options);
+    const text = await res.text();
+    let json = null;
+    try {
+      json = text ? JSON.parse(text) : null;
+    } catch (err) {
+      json = null;
+    }
+    if (!res.ok) {
+      const code = (json && json.code) || "HTTP_" + res.status;
+      const msg = (json && (json.message || json.hint || json.error)) || res.statusText || "Request failed";
+      const error = new Error(msg);
+      error.code = code;
+      error.status = res.status;
+      throw error;
+    }
+    return json;
+  }
+
+  /* Row mappers: Postgres snake_case <-> App camelCase */
+  function mapParticipantRow(row) {
+    return {
+      id: row.id,
+      sessionId: row.session_id,
+      userId: row.user_id || "",
+      name: row.name,
+      mobile: row.mobile || "",
+      paymentStatus: row.payment_status || "pending",
+      method: row.method || "upi",
+      isHost: Boolean(row.is_host),
+    };
+  }
+
+  function mapSessionRow(row, participants) {
+    return {
+      id: row.id,
+      sport: row.sport,
+      title: row.title,
+      venueName: row.venue_name,
+      venueLocation: row.venue_location,
+      mapX: Number(row.map_x) || 210,
+      mapY: Number(row.map_y) || 110,
+      date: row.date,
+      startTime: row.start_time,
+      endTime: row.end_time,
+      totalCost: Number(row.total_cost) || 0,
+      capacity: Number(row.capacity) || 10,
+      allowCash: Boolean(row.allow_cash),
+      upiId: row.upi_id || "",
+      upiMobile: row.upi_mobile || "",
+      qrDataUrl: row.qr_data_url || "",
+      hostId: row.host_id,
+      hostName: row.host_name,
+      status: row.status || "active",
+      participants: participants || [],
+    };
+  }
+
+  function toSessionDbPayload(s) {
+    return {
+      id: s.id,
+      sport: s.sport,
+      title: s.title,
+      venue_name: s.venueName,
+      venue_location: s.venueLocation,
+      map_x: Math.round(Number(s.mapX) || 210),
+      map_y: Math.round(Number(s.mapY) || 110),
+      date: s.date,
+      start_time: s.startTime,
+      end_time: s.endTime,
+      total_cost: Math.round(Number(s.totalCost) || 0),
+      capacity: Math.round(Number(s.capacity) || 10),
+      allow_cash: Boolean(s.allowCash),
+      upi_id: s.upiId || "",
+      upi_mobile: s.upiMobile || "",
+      qr_data_url: s.qrDataUrl || "",
+      host_id: s.hostId,
+      host_name: s.hostName,
+      status: s.status || "active",
+      updated_at: new Date().toISOString(),
+    };
+  }
+
+  function toParticipantDbPayload(sessionId, p) {
+    return {
+      id: p.id,
+      session_id: sessionId,
+      user_id: p.userId || null,
+      name: p.name,
+      mobile: p.mobile || "",
+      payment_status: p.paymentStatus || "pending",
+      method: p.method || "upi",
+      is_host: Boolean(p.isHost),
+    };
+  }
+
+  function toProfileDbPayload(p) {
+    return {
+      id: p.id,
+      name: p.name,
+      mobile: p.mobile,
+      neighborhood: p.neighborhood || "Triplicane, Chennai",
+      member_since: p.memberSince || "Member",
+      upi_id: p.upiId || "",
+      upi_mobile: p.upiMobile || "",
+      reminders: Boolean(p.reminders),
+      default_cash_allowed: Boolean(p.defaultCashAllowed),
+      updated_at: new Date().toISOString(),
+    };
+  }
+
+  function mapProfileRow(row) {
+    return {
+      id: row.id,
+      name: row.name,
+      mobile: row.mobile,
+      neighborhood: row.neighborhood || "Triplicane, Chennai",
+      memberSince: row.member_since || "Member",
+      upiId: row.upi_id || "",
+      upiMobile: row.upi_mobile || "",
+      reminders: row.reminders !== false,
+      defaultCashAllowed: row.default_cash_allowed !== false,
+      rememberMe: true,
+      signedOut: false,
+    };
+  }
+
+  /* Public API */
+  async function fetchSessions() {
+    const [sessionRows, participantRows] = await Promise.all([
+      request("sessions?select=*&order=date.asc,start_time.asc", {
+        method: "GET",
+        headers: getHeaders(),
+      }),
+      request("participants?select=*&order=joined_at.asc", {
+        method: "GET",
+        headers: getHeaders(),
+      }),
+    ]);
+
+    const bySession = {};
+    (Array.isArray(participantRows) ? participantRows : []).forEach((row) => {
+      const mapped = mapParticipantRow(row);
+      if (!bySession[mapped.sessionId]) bySession[mapped.sessionId] = [];
+      bySession[mapped.sessionId].push(mapped);
+    });
+
+    return (Array.isArray(sessionRows) ? sessionRows : []).map((row) =>
+      mapSessionRow(row, bySession[row.id] || [])
+    );
+  }
+
+  async function createSession(session) {
+    await request("sessions", {
+      method: "POST",
+      headers: getHeaders({ Prefer: "return=representation" }),
+      body: JSON.stringify(toSessionDbPayload(session)),
+    });
+    if (session.participants && session.participants.length > 0) {
+      await request("participants", {
+        method: "POST",
+        headers: getHeaders({ Prefer: "return=representation" }),
+        body: JSON.stringify(
+          session.participants.map((p) => toParticipantDbPayload(session.id, p))
+        ),
+      });
+    }
+    return session;
+  }
+
+  async function updateSession(session) {
+    await request("sessions?id=eq." + encodeURIComponent(session.id), {
+      method: "PATCH",
+      headers: getHeaders({ Prefer: "return=representation" }),
+      body: JSON.stringify(toSessionDbPayload(session)),
+    });
+    return session;
+  }
+
+  async function updateSessionStatus(sessionId, status) {
+    await request("sessions?id=eq." + encodeURIComponent(sessionId), {
+      method: "PATCH",
+      headers: getHeaders({ Prefer: "return=representation" }),
+      body: JSON.stringify({ status, updated_at: new Date().toISOString() }),
+    });
+  }
+
+  async function addParticipant(sessionId, participant) {
+    await request("participants", {
+      method: "POST",
+      headers: getHeaders({ Prefer: "return=representation" }),
+      body: JSON.stringify(toParticipantDbPayload(sessionId, participant)),
+    });
+    return participant;
+  }
+
+  async function updateParticipant(participantId, patch) {
+    const dbPatch = {};
+    if (patch.name !== undefined) dbPatch.name = patch.name;
+    if (patch.mobile !== undefined) dbPatch.mobile = patch.mobile;
+    if (patch.paymentStatus !== undefined) dbPatch.payment_status = patch.paymentStatus;
+    if (patch.method !== undefined) dbPatch.method = patch.method;
+    await request("participants?id=eq." + encodeURIComponent(participantId), {
+      method: "PATCH",
+      headers: getHeaders({ Prefer: "return=representation" }),
+      body: JSON.stringify(dbPatch),
+    });
+  }
+
+  async function fetchProfileByMobile(mobile) {
+    const rows = await request(
+      "profiles?mobile=eq." + encodeURIComponent(mobile) + "&select=*&limit=1",
+      {
+        method: "GET",
+        headers: getHeaders(),
+      }
+    );
+    if (Array.isArray(rows) && rows[0]) return mapProfileRow(rows[0]);
+    return null;
+  }
+
+  async function upsertProfile(profile) {
+    if (!profile || !profile.id || !profile.mobile) return profile;
+    await request("profiles?on_conflict=id", {
+      method: "POST",
+      headers: getHeaders({ Prefer: "resolution=merge-duplicates,return=representation" }),
+      body: JSON.stringify(toProfileDbPayload(profile)),
+    });
+    return profile;
+  }
+
+  window.AADA_DB = {
+    WOWSQL_URL,
+    fetchSessions,
+    createSession,
+    updateSession,
+    updateSessionStatus,
+    addParticipant,
+    updateParticipant,
+    fetchProfileByMobile,
+    upsertProfile,
   };
 })();
 
@@ -4668,23 +4671,23 @@ img {
   </script>
   <script>
 /* ==========================================================================
-   Aada Va — Interactive Client-Side Application
-   100% localStorage persisted, zero backend, zero external dependencies
+   Aada Va — Live Client Application backed by WoWSQL (PostgreSQL REST API)
+   Zero fake sample data. Only login/theme preferences stored in localStorage.
    ========================================================================== */
 
 (function () {
   "use strict";
 
   const {
-    CURRENT_USER_ID,
     SPORTS,
     SPORT_ORDER,
     TRIPLICANE_VENUES,
     toIsoDate,
     addDays,
-    getDefaultProfile,
-    buildSeedSessions,
+    getEmptyProfile,
   } = window.TFC_DATA;
+
+  const DB = window.AADA_DB;
 
   const {
     escapeHtml,
@@ -4743,8 +4746,7 @@ img {
 
   function getUserIdForMobile(mobile) {
     const d = normalizeDigits(mobile);
-    if (d === "9840144512") return CURRENT_USER_ID;
-    return d ? "player-" + d : CURRENT_USER_ID;
+    return d ? "player-" + d : "";
   }
 
   function loadTheme() {
@@ -4770,42 +4772,74 @@ img {
   let currentTheme = applyTheme(loadTheme());
 
   /* ========================================================================
-     State Persistence
+     State Persistence (profile/login memory only; sessions live in WoWSQL)
      ======================================================================== */
   function loadState() {
+    let profile = getEmptyProfile();
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.sessions) && parsed.profile) {
-          return {
-            profile: { ...getDefaultProfile(), ...parsed.profile },
-            sessions: parsed.sessions,
-          };
+        if (parsed && parsed.profile) {
+          profile = { ...getEmptyProfile(), ...parsed.profile };
         }
       }
-    } catch (err) {
-      // Ignore storage read errors and fall back to seed data
-    }
-    const initial = {
-      profile: getDefaultProfile(),
-      sessions: buildSeedSessions(),
+    } catch (err) {}
+    return {
+      profile,
+      sessions: [], // ALWAYS loaded live from WoWSQL (zero fake data)
     };
-    saveState(initial);
-    return initial;
   }
 
   function saveState(nextState) {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
-    } catch (err) {
-      // Ignore quota errors gracefully
-    }
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ profile: nextState.profile })
+      );
+    } catch (err) {}
   }
 
   let state = loadState();
   let loadError = false;
+  let loadErrorMessage = "";
+  let isLoading = true;
   let isOffline = typeof navigator !== "undefined" ? !navigator.onLine : false;
+
+  async function syncFromDatabase(showFeedback = false) {
+    isOffline = typeof navigator !== "undefined" ? !navigator.onLine : false;
+    isLoading = true;
+    loadError = false;
+    loadErrorMessage = "";
+    render();
+    try {
+      const rows = await DB.fetchSessions();
+      state.sessions = rows;
+      loadError = false;
+      loadErrorMessage = "";
+      if (state.profile.mobile && !state.profile.signedOut) {
+        try {
+          const remoteProf = await DB.fetchProfileByMobile(state.profile.mobile);
+          if (remoteProf) {
+            state.profile = { ...state.profile, ...remoteProf, signedOut: false };
+            saveState(state);
+          }
+        } catch (err) {}
+      }
+      if (showFeedback) showToast("Synced with WoWSQL database", "success");
+    } catch (err) {
+      loadError = true;
+      if (err && err.code === "DATA_API_DISABLED") {
+        loadErrorMessage = "WoWSQL Data API is disabled. Open WoWSQL Studio → Project Settings → API → Enable Data API for profiles, sessions, and participants.";
+      } else {
+        loadErrorMessage = (err && err.message) || "Couldn't reach the database. Check your connection and retry.";
+      }
+      if (showFeedback) showToast(loadErrorMessage, "error");
+    } finally {
+      isLoading = false;
+      render();
+    }
+  }
 
   function renderEmptyState({ iconName = "search", tone = "", title, desc, actionsHtml = "", compact = false }) {
     const iconToneCls = tone ? `empty-state-icon--${tone}` : "";
@@ -5306,15 +5340,21 @@ img {
       `
       : "";
 
-    const gridHtml = loadError
+    const gridHtml = isLoading
+      ? renderEmptyState({
+          iconName: "clock",
+          tone: "muted",
+          title: "Loading games…",
+          desc: "Fetching live sessions from WoWSQL.",
+        })
+      : loadError
       ? renderEmptyState({
           iconName: "alert",
           tone: "danger",
           title: "Couldn't load games",
-          desc: "Something went wrong while reading saved sessions on this device. Retry or restore sample data.",
+          desc: loadErrorMessage || "Unable to reach the WoWSQL database. Check your connection and retry.",
           actionsHtml: `
-            <button type="button" class="btn btn-secondary" data-action="retry-load">${icon("reset")}<span>Retry</span></button>
-            <button type="button" class="btn btn-primary" data-action="confirm-reset-data">Restore Sample Data</button>
+            <button type="button" class="btn btn-primary" data-action="retry-load">${icon("reset")}<span>Retry</span></button>
           `,
         })
       : upcoming.length === 0
@@ -5322,10 +5362,9 @@ img {
           iconName: "calendar",
           tone: "muted",
           title: "No games scheduled",
-          desc: "There are no upcoming sessions in Triplicane right now. Host a game or restore sample matches.",
+          desc: "Be the first to host a live game in Triplicane.",
           actionsHtml: `
             <button type="button" class="btn btn-primary" data-nav="host">Host a Session</button>
-            <button type="button" class="btn btn-secondary" data-action="confirm-reset-data">Restore Samples</button>
           `,
         })
       : filtered.length > 0
@@ -6651,12 +6690,12 @@ img {
             </label>
           </div>
 
-          <button type="button" class="settings-row" data-action="confirm-reset-data">
+          <button type="button" class="settings-row" data-action="retry-load">
             <div class="settings-row-left">
               <span class="settings-icon">${icon("reset")}</span>
               <div>
-                <div class="settings-title">Reset Sample Data</div>
-                <div class="settings-desc">Restore original Triplicane sessions</div>
+                <div class="settings-title">Refresh Database</div>
+                <div class="settings-desc">Sync latest games from WoWSQL</div>
               </div>
             </div>
             <span style="color:var(--text-muted);width:18px;height:18px;display:inline-flex;">${icon("chevronRight")}</span>
@@ -6743,7 +6782,6 @@ img {
             </div>
 
             <button type="submit" class="btn btn-primary btn-lg btn-block">${icon("join")}<span>Continue to Aada Va</span></button>
-            <button type="button" class="login-demo-link" data-action="quick-demo-login">Quick demo: Karthik Rajan · 98401 44512</button>
           </form>
         </div>
       </div>
@@ -7117,54 +7155,73 @@ img {
           return;
         }
 
-        // Persist player identity into login memory
         const joinUserId = getUserIdForMobile(digits);
         state.profile.id = joinUserId;
         state.profile.name = cleanName;
         state.profile.mobile = formattedMobile;
         state.profile.signedOut = false;
         saveRememberedLogin(cleanName, formattedMobile, state.profile.rememberMe !== false);
+        saveState(state);
 
         const already = liveSession.participants.find(
           (p) => p.userId === joinUserId || (p.mobile && normalizeDigits(p.mobile) === digits)
         );
-        if (!already) {
-          liveSession.participants.push({
-            id: "p-" + Date.now(),
-            name: cleanName,
-            mobile: formattedMobile,
-            userId: joinUserId,
-            paymentStatus: selectedMethod === "cash" ? "cash" : "pending",
-            method: selectedMethod,
-          });
-        } else {
-          already.name = cleanName;
-          already.mobile = formattedMobile;
-        }
-        saveState(state);
+        const confirmBtn = document.getElementById("confirm-join-btn");
+        if (confirmBtn) confirmBtn.disabled = true;
 
-        render();
-        showToast("You're on the roster!", "success");
+        (async () => {
+          try {
+            await DB.upsertProfile(state.profile);
+            if (!already) {
+              const newParticipant = {
+                id: "p-" + Date.now(),
+                name: cleanName,
+                mobile: formattedMobile,
+                userId: joinUserId,
+                paymentStatus: selectedMethod === "cash" ? "cash" : "pending",
+                method: selectedMethod,
+                isHost: false,
+              };
+              await DB.addParticipant(liveSession.id, newParticipant);
+              liveSession.participants.push(newParticipant);
+            } else {
+              await DB.updateParticipant(already.id, {
+                name: cleanName,
+                mobile: formattedMobile,
+              });
+              already.name = cleanName;
+              already.mobile = formattedMobile;
+            }
+            render();
+            showToast("You're on the roster!", "success");
 
-        // Confirmation view inside bottom sheet
-        openModal(`
-          <div class="bottom-sheet" role="dialog" aria-modal="true">
-            <div class="sheet-handle"></div>
-            <div class="join-success-view">
-              <div class="dialog-icon dialog-icon--success">${icon("check")}</div>
-              <h2 class="dialog-title">You're on the roster!</h2>
-              <p class="dialog-body">See you at <strong>${escapeHtml(liveSession.venueName)}</strong> on ${escapeHtml(formatDateLabel(liveSession.date))} at ${escapeHtml(formatTime12(liveSession.startTime))}. Payment status: <strong>${selectedMethod === "cash" ? "Cash" : "Pending"}</strong>.</p>
-              <div class="dialog-actions-row">
-                <button type="button" class="btn btn-secondary" id="joined-mysess-btn">My Sessions</button>
-                <button type="button" class="btn btn-primary" data-action="close-modal">Done</button>
+            openModal(`
+              <div class="bottom-sheet" role="dialog" aria-modal="true">
+                <div class="sheet-handle"></div>
+                <div class="join-success-view">
+                  <div class="dialog-icon dialog-icon--success">${icon("check")}</div>
+                  <h2 class="dialog-title">You're on the roster!</h2>
+                  <p class="dialog-body">See you at <strong>${escapeHtml(liveSession.venueName)}</strong> on ${escapeHtml(formatDateLabel(liveSession.date))} at ${escapeHtml(formatTime12(liveSession.startTime))}. Payment status: <strong>${selectedMethod === "cash" ? "Cash" : "Pending"}</strong>.</p>
+                  <div class="dialog-actions-row">
+                    <button type="button" class="btn btn-secondary" id="joined-mysess-btn">My Sessions</button>
+                    <button type="button" class="btn btn-primary" data-action="close-modal">Done</button>
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-        `);
-        document.getElementById("joined-mysess-btn").addEventListener("click", () => {
-          closeModal();
-          navigateTo("my-sessions");
-        });
+            `);
+            const mySessBtn = document.getElementById("joined-mysess-btn");
+            if (mySessBtn) {
+              mySessBtn.addEventListener("click", () => {
+                closeModal();
+                navigateTo("my-sessions");
+              });
+            }
+          } catch (err) {
+            if (confirmBtn) confirmBtn.disabled = false;
+            showToast((err && err.code === "DATA_API_DISABLED") ? "Enable Data API in WoWSQL settings" : ((err && err.message) || "Failed to join game"), "error");
+          }
+        })();
+        return;
       });
     }
 
@@ -7240,6 +7297,9 @@ img {
         }
       });
       saveState(state);
+      DB.upsertProfile(state.profile).catch((err) => {
+        showToast((err && err.message) || "Could not sync profile to WoWSQL", "error");
+      });
       closeModal();
       render();
       showToast("Profile updated", "success");
@@ -7258,10 +7318,16 @@ img {
       body: `<strong>${escapeHtml(session.title)}</strong> will be marked as Cancelled and moved to Previous Sessions.`,
       confirmLabel: "Cancel Session",
       onConfirm: () => {
+        const prev = session.status;
         session.status = "cancelled";
-        saveState(state);
         render();
-        showToast("Session cancelled", "info");
+        DB.updateSessionStatus(session.id, "cancelled")
+          .then(() => showToast("Session cancelled", "info"))
+          .catch((err) => {
+            session.status = prev;
+            render();
+            showToast((err && err.message) || "Failed to cancel session", "error");
+          });
       },
     });
   }
@@ -7276,10 +7342,16 @@ img {
       body: `Closing archives <strong>${escapeHtml(session.title)}</strong> in Previous Sessions. <strong>Outstanding Pending or Cash payments will NOT be automatically marked as Paid</strong> — you can still update player payment statuses manually after archiving.`,
       confirmLabel: "Close & Archive",
       onConfirm: () => {
+        const prev = session.status;
         session.status = "archived";
-        saveState(state);
         render();
-        showToast("Session archived — payment statuses unchanged", "success");
+        DB.updateSessionStatus(session.id, "archived")
+          .then(() => showToast("Session archived — payment statuses unchanged", "success"))
+          .catch((err) => {
+            session.status = prev;
+            render();
+            showToast((err && err.message) || "Failed to archive session", "error");
+          });
       },
     });
   }
@@ -7320,16 +7392,7 @@ img {
 
     switch (action) {
       case "retry-load":
-        isOffline = typeof navigator !== "undefined" ? !navigator.onLine : false;
-        try {
-          state = loadState();
-          loadError = false;
-          showToast(isOffline ? "Still offline — showing saved data" : "Games refreshed", isOffline ? "warning" : "success");
-        } catch (err) {
-          loadError = true;
-          showToast("Couldn't reload data", "error");
-        }
-        render();
+        syncFromDatabase(true);
         break;
 
       case "close-modal":
@@ -7628,9 +7691,14 @@ img {
         if (s && pid && nextStatus) {
           const player = s.participants.find((p) => p.id === pid);
           if (player) {
+            const prevStatus = player.paymentStatus;
             player.paymentStatus = nextStatus;
-            saveState(state);
             render();
+            DB.updateParticipant(pid, { paymentStatus: nextStatus }).catch((err) => {
+              player.paymentStatus = prevStatus;
+              render();
+              showToast((err && err.message) || "Failed to update payment status", "error");
+            });
           }
         }
         break;
@@ -7645,32 +7713,11 @@ img {
         openEditProfileModal();
         break;
 
-      case "confirm-reset-data":
-        openConfirmDialog({
-          tone: "warning",
-          title: "Reset sample data?",
-          body: "This restores the original Aada Va sample sessions and profile settings. Any custom sessions you added will be replaced.",
-          confirmLabel: "Reset Data",
-          onConfirm: () => {
-            state = {
-              profile: getDefaultProfile(),
-              sessions: buildSeedSessions(),
-            };
-            saveState(state);
-            ui.prevExpanded = false;
-            ui.selectedSport = "all";
-            ui.searchQuery = "";
-            render();
-            showToast("Sample data restored", "success");
-          },
-        });
-        break;
-
       case "confirm-sign-out":
         openConfirmDialog({
           tone: "danger",
           title: "Sign out?",
-          body: "Your games stay saved locally. You can sign back in anytime with your name and mobile number.",
+          body: "Your data stays safely stored in WoWSQL. You can sign back in anytime with your name and mobile number.",
           confirmLabel: "Sign Out",
           onConfirm: () => {
             if (state.profile.rememberMe !== false) {
@@ -7691,18 +7738,12 @@ img {
         window.scrollTo({ top: 0, behavior: "instant" });
         break;
 
-      case "quick-demo-login": {
-        const def = getDefaultProfile();
-        state.profile = { ...state.profile, ...def, signedOut: false };
-        saveRememberedLogin(def.name, def.mobile, true);
-        saveState(state);
-        ui.view = "explore";
-        render();
-        showToast(`Signed in as ${def.name}`, "success");
-        break;
-      }
-
       case "sign-back-in":
+        if (!state.profile.mobile) {
+          ui.view = "login";
+          render();
+          break;
+        }
         state.profile.signedOut = false;
         saveState(state);
         render();
@@ -7821,6 +7862,7 @@ img {
     if (target.id === "pref-reminders") {
       state.profile.reminders = target.checked;
       saveState(state);
+      DB.upsertProfile(state.profile).catch(() => {});
       showToast(target.checked ? "Session reminders enabled" : "Session reminders muted", "info");
       return;
     }
@@ -7828,6 +7870,7 @@ img {
     if (target.id === "pref-default-cash") {
       state.profile.defaultCashAllowed = target.checked;
       saveState(state);
+      DB.upsertProfile(state.profile).catch(() => {});
       showToast(target.checked ? "Cash allowed by default" : "UPI-only by default", "info");
       return;
     }
@@ -7893,10 +7936,16 @@ img {
     state.profile.signedOut = false;
     saveRememberedLogin(cleanName, formatted, remember);
     saveState(state);
+    DB.upsertProfile(state.profile).catch((err) => {
+      if (err && err.code === "DATA_API_DISABLED") {
+        showToast("Enable Data API in WoWSQL to sync profiles", "warning");
+      }
+    });
     ui.view = "explore";
     render();
     window.scrollTo({ top: 0, behavior: "instant" });
     showToast(`Welcome, ${cleanName.split(" ")[0]}!`, "success");
+    syncFromDatabase(false);
   });
 
   /* Host Form Submit */
@@ -7992,36 +8041,71 @@ img {
           {
             id: "p-" + Date.now(),
             name: state.profile.name,
+            mobile: state.profile.mobile || "",
+            userId: state.profile.id,
             paymentStatus: "paid",
             method: "upi",
             isHost: true,
           },
         ],
       };
-      state.sessions.unshift(savedSession);
     }
 
-    saveState(state);
-    ui.editingSessionId = null;
-    ui.hostForm = null;
-    render();
-    openHostSuccessModal(savedSession, isEditing);
+    if (!state.profile.id || !state.profile.mobile) {
+      ui.view = "login";
+      render();
+      showToast("Please sign in with your name and mobile first", "warning");
+      return;
+    }
+
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+
+    (async () => {
+      try {
+        await DB.upsertProfile(state.profile);
+        if (isEditing && savedSession) {
+          await DB.updateSession(savedSession);
+        } else if (savedSession) {
+          await DB.createSession(savedSession);
+          state.sessions.unshift(savedSession);
+        }
+        ui.editingSessionId = null;
+        ui.hostForm = null;
+        render();
+        openHostSuccessModal(savedSession, isEditing);
+      } catch (err) {
+        if (submitBtn) submitBtn.disabled = false;
+        showToast(
+          err && err.code === "DATA_API_DISABLED"
+            ? "Enable Data API in WoWSQL → Project Settings → API"
+            : (err && err.message) || "Failed to save session to WoWSQL",
+          "error"
+        );
+      }
+    })();
   });
 
   /* Network offline/online awareness */
   window.addEventListener("offline", () => {
     isOffline = true;
     render();
-    showToast("You're offline — using saved data", "warning");
+    showToast("You're offline", "warning");
   });
   window.addEventListener("online", () => {
     isOffline = false;
-    render();
-    showToast("Back online", "success");
+    syncFromDatabase(true);
   });
 
-  /* Initial Render */
-  render();
+  /* Initial Boot: require login if no player identity saved, else load live DB */
+  if (!state.profile.mobile || state.profile.signedOut) {
+    ui.view = "login";
+    isLoading = false;
+    render();
+  } else {
+    render();
+    syncFromDatabase(false);
+  }
 })();
 
   </script>
