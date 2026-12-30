@@ -1,0 +1,162 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#050811"/>
+      <stop offset="52%" stop-color="#0a1326"/>
+      <stop offset="100%" stop-color="#111d36"/>
+    </linearGradient>
+    <radialGradient id="beamL" cx="0.18" cy="0.12" r="0.72">
+      <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.34"/>
+      <stop offset="35%" stop-color="#93c5fd" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#0a1326" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="beamR" cx="0.82" cy="0.12" r="0.72">
+      <stop offset="0%" stop-color="#e0f2fe" stop-opacity="0.32"/>
+      <stop offset="35%" stop-color="#7dd3fc" stop-opacity="0.11"/>
+      <stop offset="100%" stop-color="#0a1326" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="orangeGlow" cx="0.5" cy="0.48" r="0.52">
+      <stop offset="0%" stop-color="#ff6200" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#ff6200" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#ff6200" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="turf" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0b2a22"/>
+      <stop offset="48%" stop-color="#0d3d2f"/>
+      <stop offset="100%" stop-color="#08241d"/>
+    </linearGradient>
+    <linearGradient id="coneL" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f0f9ff" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#f0f9ff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="coneR" x1="1" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f0f9ff" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#f0f9ff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="boardGlow" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ff6200" stop-opacity="0.1"/>
+      <stop offset="50%" stop-color="#ff6200" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#ff6200" stop-opacity="0.1"/>
+    </linearGradient>
+    <filter id="blurSoft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+    <filter id="blurLight" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="3.5"/>
+    </filter>
+    <pattern id="goalNet" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <path d="M0 0L0 10M0 0L10 0" stroke="#e2e8f0" stroke-opacity="0.3" stroke-width="0.9"/>
+    </pattern>
+  </defs>
+
+  <!-- Night Sky -->
+  <rect width="800" height="450" fill="url(#sky)"/>
+  <!-- Subtle distant city skyline -->
+  <g fill="#0c1528" opacity="0.9">
+    <rect x="0" y="168" width="46" height="58"/>
+    <rect x="52" y="152" width="38" height="74"/>
+    <rect x="98" y="176" width="52" height="50"/>
+    <rect x="160" y="160" width="44" height="66"/>
+    <rect x="218" y="174" width="60" height="52"/>
+    <rect x="530" y="170" width="55" height="56"/>
+    <rect x="598" y="154" width="42" height="72"/>
+    <rect x="650" y="174" width="58" height="52"/>
+    <rect x="716" y="158" width="46" height="68"/>
+    <rect x="768" y="170" width="32" height="56"/>
+  </g>
+  <!-- Floodlight volumetric beams -->
+  <polygon points="122,64 460,420 20,420" fill="url(#coneL)"/>
+  <polygon points="678,64 780,420 340,420" fill="url(#coneR)"/>
+  <rect width="800" height="450" fill="url(#beamL)"/>
+  <rect width="800" height="450" fill="url(#beamR)"/>
+  <rect width="800" height="450" fill="url(#orangeGlow)"/>
+
+  <!-- Stadium floodlight towers -->
+  <g>
+    <line x1="122" y1="68" x2="108" y2="215" stroke="#1e293b" stroke-width="5"/>
+    <line x1="122" y1="68" x2="136" y2="215" stroke="#1e293b" stroke-width="3"/>
+    <rect x="92" y="48" width="60" height="22" rx="4" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+    <g fill="#f8fafc" filter="url(#blurLight)">
+      <circle cx="104" cy="59" r="4"/><circle cx="116" cy="59" r="4"/><circle cx="128" cy="59" r="4"/><circle cx="140" cy="59" r="4"/>
+    </g>
+    <g fill="#ffffff">
+      <circle cx="104" cy="59" r="2.6"/><circle cx="116" cy="59" r="2.6"/><circle cx="128" cy="59" r="2.6"/><circle cx="140" cy="59" r="2.6"/>
+    </g>
+
+    <line x1="678" y1="68" x2="664" y2="215" stroke="#1e293b" stroke-width="3"/>
+    <line x1="678" y1="68" x2="692" y2="215" stroke="#1e293b" stroke-width="5"/>
+    <rect x="648" y="48" width="60" height="22" rx="4" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+    <g fill="#f8fafc" filter="url(#blurLight)">
+      <circle cx="660" cy="59" r="4"/><circle cx="672" cy="59" r="4"/><circle cx="684" cy="59" r="4"/><circle cx="696" cy="59" r="4"/>
+    </g>
+    <g fill="#ffffff">
+      <circle cx="660" cy="59" r="2.6"/><circle cx="672" cy="59" r="2.6"/><circle cx="684" cy="59" r="2.6"/><circle cx="696" cy="59" r="2.6"/>
+    </g>
+  </g>
+
+  <!-- Perimeter wall & electric orange accent LED strip -->
+  <rect x="0" y="210" width="800" height="14" fill="#0f172a"/>
+  <rect x="0" y="216" width="800" height="2.5" fill="url(#boardGlow)"/>
+  <rect x="0" y="213" width="800" height="8" fill="#ff6200" opacity="0.18" filter="url(#blurSoft)"/>
+
+  <!-- Turf Field -->
+  <polygon points="0,224 800,224 800,450 0,450" fill="url(#turf)"/>
+
+  <!-- Mowed turf stripes in perspective -->
+  <g fill="#124a39" opacity="0.45">
+    <polygon points="40,224 125,224 15,450 -120,450"/>
+    <polygon points="210,224 295,224 260,450 140,450"/>
+    <polygon points="380,224 465,224 505,450 385,450"/>
+    <polygon points="550,224 635,224 750,450 630,450"/>
+    <polygon points="720,224 800,224 940,450 860,450"/>
+  </g>
+
+  <!-- Crisp wet sheen under lights -->
+  <ellipse cx="400" cy="300" rx="280" ry="70" fill="#a7f3d0" opacity="0.06" filter="url(#blurSoft)"/>
+
+  <!-- Field lines -->
+  <g stroke="#e2e8f0" stroke-opacity="0.72" stroke-width="2.4" fill="none">
+    <!-- Outer touchlines -->
+    <polygon points="105,232 695,232 790,444 10,444" stroke-opacity="0.6"/>
+    <!-- Penalty area -->
+    <polygon points="222,232 578,232 612,324 188,324"/>
+    <!-- 6-yard box -->
+    <polygon points="300,232 500,232 512,272 288,272"/>
+    <!-- Penalty arc -->
+    <path d="M 326 324 Q 400 364 474 324"/>
+    <!-- Penalty spot -->
+    <ellipse cx="400" cy="296" rx="4" ry="2.2" fill="#e2e8f0" stroke="none"/>
+    <!-- Center circle hint foreground -->
+    <ellipse cx="400" cy="458" rx="112" ry="42" stroke-opacity="0.45"/>
+  </g>
+
+  <!-- Goal Post & Net -->
+  <g>
+    <!-- Shadow -->
+    <polygon points="282,232 518,232 544,244 256,244" fill="#041510" opacity="0.55"/>
+    <!-- Back net mesh -->
+    <polygon points="302,158 498,158 518,232 282,232" fill="url(#goalNet)" stroke="#94a3b8" stroke-opacity="0.4" stroke-width="1"/>
+    <!-- Side net panels -->
+    <polygon points="282,140 302,158 302,232 282,232" fill="url(#goalNet)" opacity="0.75"/>
+    <polygon points="518,140 498,158 498,232 518,232" fill="url(#goalNet)" opacity="0.75"/>
+    <!-- Metal frame -->
+    <path d="M282 232 V140 H518 V232" fill="none" stroke="#f8fafc" stroke-width="4.5" stroke-linejoin="round"/>
+    <path d="M282 140 L302 158 M518 140 L498 158 M302 158 H498" fill="none" stroke="#cbd5e1" stroke-width="2"/>
+  </g>
+
+  <!-- Hero Football in foreground -->
+  <g transform="translate(425, 368)">
+    <ellipse cx="2" cy="18" rx="22" ry="7" fill="#030e0b" opacity="0.65" filter="url(#blurLight)"/>
+    <circle cx="0" cy="0" r="18" fill="#f1f5f9"/>
+    <circle cx="-4" cy="-5" r="18" fill="url(#sky)" opacity="0.16" clip-path="inset(0 round 18px)"/>
+    <!-- Classic panel hints -->
+    <polygon points="0,-6 6,-1 4,6 -4,6 -6,-1" fill="#0f172a"/>
+    <path d="M0,-6 L0,-17 M6,-1 L16,-5 M4,6 L11,14 M-4,6 L-11,14 M-6,-1 L-16,-5" stroke="#0f172a" stroke-width="2.2" stroke-linecap="round"/>
+    <circle cx="-5" cy="-7" r="4" fill="#ffffff" opacity="0.5"/>
+    <!-- Subtle orange rim reflection -->
+    <path d="M -13 11 A 18 18 0 0 0 14 9" fill="none" stroke="#ff6200" stroke-width="1.6" stroke-opacity="0.65"/>
+  </g>
+
+  <!-- Subtle dark vignette framing -->
+  <rect width="800" height="450" fill="none" stroke="#070b14" stroke-width="2" opacity="0.5"/>
+</svg>
