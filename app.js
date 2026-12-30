@@ -29,6 +29,7 @@
     buildMapsUrl,
     crestSvg,
     icon,
+    muiIconSlot,
     triplicaneMapSvg,
     generateQrSvg,
   } = window.TFC_UI;
@@ -189,7 +190,7 @@
           ${icon("alert")}
           <span>You're offline — showing saved games on this device.</span>
         </div>
-        <button type="button" class="btn btn-secondary btn-sm" data-action="retry-load">${icon("reset")}<span>Retry</span></button>
+        <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary btn-sm" data-action="retry-load">${muiIconSlot("reset", "start")}<span class="MuiButton-label">Retry</span></button>
       </div>
     `;
   }
@@ -549,13 +550,13 @@
 
     let actionBtn = "";
     if (hosting) {
-      actionBtn = `<button type="button" class="btn btn-accent-soft btn-sm" data-action="open-manage" data-id="${session.id}">${icon("settings")}<span>Manage</span></button>`;
+      actionBtn = `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-soft MuiButton-softPrimary btn btn-accent-soft btn-sm" data-action="open-manage" data-id="${session.id}">${muiIconSlot("settings", "start")}<span class="MuiButton-label">Manage</span></button>`;
     } else if (joined) {
-      actionBtn = `<button type="button" class="btn btn-green-soft btn-sm" data-action="open-detail" data-id="${session.id}">${icon("check")}<span>Joined</span></button>`;
+      actionBtn = `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-soft MuiButton-softSuccess btn btn-green-soft btn-sm" data-action="open-detail" data-id="${session.id}">${muiIconSlot("check", "start")}<span class="MuiButton-label">Joined</span></button>`;
     } else if (spotsLeft === 0) {
-      actionBtn = `<button type="button" class="btn btn-secondary btn-sm" disabled>Full</button>`;
+      actionBtn = `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary btn-sm" disabled>Full</button>`;
     } else {
-      actionBtn = `<button type="button" class="btn btn-primary btn-sm" data-action="quick-join" data-id="${session.id}">${icon("join")}<span>Join Session</span></button>`;
+      actionBtn = `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-contained MuiButton-containedPrimary btn btn-primary btn-sm" data-action="quick-join" data-id="${session.id}">${muiIconSlot("join", "start")}<span class="MuiButton-label">Join Session</span></button>`;
     }
 
     const spotsText =
@@ -646,9 +647,9 @@
     const chipsHtml = chipDefs
       .map(
         (chip) => `
-      <button type="button" class="filter-chip ${ui.selectedSport === chip.id ? "is-active" : ""}" data-action="filter-sport" data-sport="${chip.id}">
-        ${icon(chip.iconName)}
-        <span>${chip.label}</span>
+      <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall filter-chip ${ui.selectedSport === chip.id ? "is-active" : ""}" data-action="filter-sport" data-sport="${chip.id}">
+        ${muiIconSlot(chip.iconName, "start")}
+        <span class="MuiButton-label">${chip.label}</span>
         <span class="chip-count">${counts[chip.id] || 0}</span>
       </button>
     `
@@ -663,7 +664,7 @@
             ${icon("alert")}
             <span>No slots available right now — all upcoming games are full.</span>
           </div>
-          <button type="button" class="btn btn-primary btn-sm" data-nav="host">Host One</button>
+          <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-contained MuiButton-containedPrimary btn btn-primary btn-sm" data-nav="host">Host One</button>
         </div>
       `
       : "";
@@ -682,7 +683,7 @@
           title: "Couldn't load games",
           desc: loadErrorMessage || "Unable to reach the WoWSQL database. Check your connection and retry.",
           actionsHtml: `
-            <button type="button" class="btn btn-primary" data-action="retry-load">${icon("reset")}<span>Retry</span></button>
+            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-contained MuiButton-containedPrimary btn btn-primary" data-action="retry-load">${muiIconSlot("reset", "start")}<span class="MuiButton-label">Retry</span></button>
           `,
         })
       : upcoming.length === 0
@@ -692,7 +693,7 @@
           title: "No games scheduled",
           desc: "Be the first to host a live game in Triplicane.",
           actionsHtml: `
-            <button type="button" class="btn btn-primary" data-nav="host">Host a Session</button>
+            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-contained MuiButton-containedPrimary btn btn-primary" data-nav="host">Host a Session</button>
           `,
         })
       : filtered.length > 0
@@ -704,8 +705,8 @@
             ? `No games match "${ui.searchQuery.trim()}". Try another venue, sport, or host.`
             : "No games found for this sport yet. Browse all sports or start your own game.",
           actionsHtml: `
-            <button type="button" class="btn btn-secondary" data-action="reset-filters">Show All Sports</button>
-            <button type="button" class="btn btn-primary" data-nav="host">Host a Session</button>
+            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary" data-action="reset-filters">Show All Sports</button>
+            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-contained MuiButton-containedPrimary btn btn-primary" data-nav="host">Host a Session</button>
           `,
         });
 
@@ -721,10 +722,10 @@
             </span>
           </button>
           <div class="topbar-actions">
-            <button type="button" class="icon-btn" data-action="toggle-theme" aria-label="${currentTheme === "dark" ? "Switch to light theme" : "Switch to dark theme"}" title="${currentTheme === "dark" ? "Switch to light theme" : "Switch to dark theme"}">
+            <button type="button" class="MuiButtonBase-root MuiIconButton-root icon-btn" data-action="toggle-theme" aria-label="${currentTheme === "dark" ? "Switch to light theme" : "Switch to dark theme"}" title="${currentTheme === "dark" ? "Switch to light theme" : "Switch to dark theme"}">
               ${icon(currentTheme === "dark" ? "sun" : "moon")}
             </button>
-            <button type="button" class="icon-btn ${ui.searchOpen || q ? "is-active" : ""}" data-action="toggle-search" aria-label="Toggle search" aria-expanded="${ui.searchOpen ? "true" : "false"}">
+            <button type="button" class="MuiButtonBase-root MuiIconButton-root icon-btn ${ui.searchOpen || q ? "is-active" : ""}" data-action="toggle-search" aria-label="Toggle search" aria-expanded="${ui.searchOpen ? "true" : "false"}">
               ${icon(ui.searchOpen ? "close" : "search")}
             </button>
           </div>
@@ -749,7 +750,7 @@
               />
               ${
                 ui.searchQuery
-                  ? `<button type="button" class="search-clear-btn" data-action="clear-search" aria-label="Clear search">${icon("close")}</button>`
+                  ? `<button type="button" class="MuiButtonBase-root MuiIconButton-root search-clear-btn" data-action="clear-search" aria-label="Clear search">${icon("close")}</button>`
                   : ""
               }
             </div>
@@ -776,10 +777,10 @@
     const hosting = isHost(session);
     const joined = isJoined(session);
     const spotsLeft = Math.max(0, session.capacity - session.participants.length);
-    const cls = fullWidth ? "btn btn-lg btn-block" : "btn btn-lg";
+    const cls = fullWidth ? "MuiButtonBase-root MuiButton-root MuiButton-sizeLarge MuiButton-fullWidth btn btn-lg btn-block" : "MuiButtonBase-root MuiButton-root MuiButton-sizeLarge btn btn-lg";
 
     if (hosting) {
-      return `<button type="button" class="${cls} btn-accent-soft" data-action="open-manage" data-id="${session.id}">${icon("settings")}<span>Manage Session</span></button>`;
+      return `<button type="button" class="${cls} btn-accent-soft" data-action="open-manage" data-id="${session.id}">${muiIconSlot("settings", "start")}<span class="MuiButton-label">Manage Session</span></button>`;
     }
     if (lifecycle === "cancelled") {
       return `<button type="button" class="${cls} btn-secondary" disabled>Session Cancelled</button>`;
@@ -788,12 +789,12 @@
       return `<button type="button" class="${cls} btn-secondary" disabled>Session Ended</button>`;
     }
     if (joined) {
-      return `<button type="button" class="${cls} btn-green-soft" data-action="open-pass" data-id="${session.id}">${icon("check")}<span>You're In — View Pass</span></button>`;
+      return `<button type="button" class="${cls} btn-green-soft" data-action="open-pass" data-id="${session.id}">${muiIconSlot("check", "start")}<span class="MuiButton-label">You're In — View Pass</span></button>`;
     }
     if (spotsLeft === 0) {
       return `<button type="button" class="${cls} btn-secondary" disabled>Session Full</button>`;
     }
-    return `<button type="button" class="${cls} btn-primary" data-action="open-join" data-id="${session.id}">${icon("join")}<span>Join Session</span></button>`;
+    return `<button type="button" class="${cls} btn-primary" data-action="open-join" data-id="${session.id}">${muiIconSlot("join", "start")}<span class="MuiButton-label">Join Session</span></button>`;
   }
 
   function renderDetail() {
@@ -808,8 +809,8 @@
             title: "Session unavailable",
             desc: "This game couldn't be loaded — it may have been removed or isn't available anymore.",
             actionsHtml: `
-              <button type="button" class="btn btn-secondary" data-nav="explore">Back to Explore</button>
-              <button type="button" class="btn btn-primary" data-nav="host">Host a Session</button>
+              <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary" data-nav="explore">Back to Explore</button>
+              <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-contained MuiButton-containedPrimary btn btn-primary" data-nav="host">Host a Session</button>
             `,
           })}
         </div>
@@ -851,7 +852,7 @@
       <div class="detail-hero">
         <img src="${sport.image}" alt="${escapeHtml(sport.label)}" />
         <div class="detail-hero-scrim"></div>
-        <button type="button" class="icon-btn detail-hero-back" data-action="go-back" aria-label="Go back">
+        <button type="button" class="MuiButtonBase-root MuiIconButton-root icon-btn detail-hero-back" data-action="go-back" aria-label="Go back">
           ${icon("back")}
         </button>
         <div class="detail-hero-content">
@@ -902,8 +903,8 @@
             <div class="triplicane-map-wrap">
               ${triplicaneMapSvg(session.venueName, session.mapX, session.mapY)}
             </div>
-            <a class="btn btn-secondary btn-block" href="${buildMapsUrl(session.venueName + " " + session.venueLocation)}" target="_blank" rel="noopener noreferrer">
-              ${icon("external")}<span>Open in OpenStreetMap</span>
+            <a class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-fullWidth MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary btn-block" href="${buildMapsUrl(session.venueName + " " + session.venueLocation)}" target="_blank" rel="noopener noreferrer">
+              ${muiIconSlot("external", "start")}<span class="MuiButton-label">Open in OpenStreetMap</span>
             </a>
           </section>
 
@@ -930,7 +931,7 @@
             <h2 class="section-heading">Players Roster <span class="count-pill">${count}</span></h2>
             ${
               spotsLeft === 0 && !hosting && !joined
-                ? `<div class="notice-banner" style="margin-top:12px;margin-bottom:4px;"><div class="notice-banner-left">${icon("alert")}<span>No slots available — this session is full.</span></div><button type="button" class="btn btn-secondary btn-sm" data-nav="explore">Browse</button></div>`
+                ? `<div class="notice-banner" style="margin-top:12px;margin-bottom:4px;"><div class="notice-banner-left">${icon("alert")}<span>No slots available — this session is full.</span></div><button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary btn-sm" data-nav="explore">Browse</button></div>`
                 : ""
             }
             ${
@@ -1011,7 +1012,7 @@
         <div style="padding:14px 12px;text-align:center;">
           <div style="font-size:13px;font-weight:600;color:var(--text-primary);margin-bottom:3px;">Couldn't reach OpenStreetMap</div>
           <div class="form-hint" style="margin-bottom:8px;">Check your connection or keep the address typed above.</div>
-          <button type="button" class="btn btn-secondary btn-sm" data-action="close-venue-dropdown">Use typed address</button>
+          <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary btn-sm" data-action="close-venue-dropdown">Use typed address</button>
         </div>
       `;
     }
@@ -1020,7 +1021,7 @@
         <div style="padding:14px 12px;text-align:center;">
           <div style="font-size:13px;font-weight:600;color:var(--text-primary);margin-bottom:3px;">No locations found</div>
           <div class="form-hint" style="margin-bottom:8px;">Try a broader street or area name, or keep your custom address.</div>
-          <button type="button" class="btn btn-secondary btn-sm" data-action="close-venue-dropdown">Use custom address</button>
+          <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary btn-sm" data-action="close-venue-dropdown">Use custom address</button>
         </div>
       `;
     }
@@ -1132,9 +1133,9 @@
 
     return `
       <div class="cal-header">
-        <button type="button" class="cal-nav-btn" data-action="dp-prev" aria-label="Previous month">${icon("back")}</button>
+        <button type="button" class="MuiButtonBase-root MuiIconButton-root cal-nav-btn" data-action="dp-prev" aria-label="Previous month">${icon("back")}</button>
         <span class="cal-caption">${escapeHtml(monthLabel)}</span>
-        <button type="button" class="cal-nav-btn" data-action="dp-next" aria-label="Next month">${icon("chevronRight")}</button>
+        <button type="button" class="MuiButtonBase-root MuiIconButton-root cal-nav-btn" data-action="dp-next" aria-label="Next month">${icon("chevronRight")}</button>
       </div>
       <div class="cal-grid">
         ${weekdays.map((w) => `<span class="cal-weekday">${w}</span>`).join("")}
@@ -1292,8 +1293,8 @@
             title: "Session not found",
             desc: "The game you tried to edit couldn't be loaded or was removed.",
             actionsHtml: `
-              <button type="button" class="btn btn-secondary" data-nav="my-sessions">My Sessions</button>
-              <button type="button" class="btn btn-primary" data-nav="host">Create New Session</button>
+              <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary" data-nav="my-sessions">My Sessions</button>
+              <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-contained MuiButton-containedPrimary btn btn-primary" data-nav="host">Create New Session</button>
             `,
           })}
         </div>
@@ -1316,12 +1317,12 @@
         <div style="flex:1;min-width:0">
           <div style="font-size:13px;font-weight:600;margin-bottom:6px;">Custom QR Ready</div>
           <div class="qr-upload-actions">
-            <label class="btn btn-secondary btn-sm" style="cursor:pointer">
-              ${icon("upload")}<span>Replace</span>
+            <label class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary btn-sm" style="cursor:pointer">
+              ${muiIconSlot("upload", "start")}<span class="MuiButton-label">Replace</span>
               <input type="file" accept="image/*" id="qr-file-input" class="sr-only" />
             </label>
-            <button type="button" class="btn btn-danger-soft btn-sm" data-action="confirm-remove-qr">
-              ${icon("trash")}<span>Remove</span>
+            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-soft MuiButton-softError btn btn-danger-soft btn-sm" data-action="confirm-remove-qr">
+              ${muiIconSlot("trash", "start")}<span class="MuiButton-label">Remove</span>
             </button>
           </div>
         </div>
@@ -1330,8 +1331,8 @@
       : `
       <div class="qr-upload-actions" style="align-items:center;justify-content:space-between;">
         <div class="form-hint">Optional — upload your UPI QR image, or we'll generate a crisp Aada Va QR automatically.</div>
-        <label class="btn btn-secondary btn-sm" style="cursor:pointer">
-          ${icon("upload")}<span>Upload QR</span>
+        <label class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary btn-sm" style="cursor:pointer">
+          ${muiIconSlot("upload", "start")}<span class="MuiButton-label">Upload QR</span>
           <input type="file" accept="image/*" id="qr-file-input" class="sr-only" />
         </label>
       </div>
@@ -1343,7 +1344,7 @@
           isEditing
             ? `
           <div class="page-header-with-back">
-            <button type="button" class="icon-btn" data-action="cancel-edit" aria-label="Back">${icon("back")}</button>
+            <button type="button" class="MuiButtonBase-root MuiIconButton-root icon-btn" data-action="cancel-edit" aria-label="Back">${icon("back")}</button>
             <div>
               <h1 class="page-title" style="font-size:24px;">Edit Session</h1>
               <p class="form-hint">Existing players and payment statuses are preserved.</p>
@@ -1400,9 +1401,9 @@
                 <div class="venue-dropdown ${ui.venueDropdownOpen ? "is-open" : ""}" id="venue-dropdown" role="listbox">
                   <div class="venue-dropdown-header">
                     <span class="venue-dropdown-title">OpenStreetMap Results</span>
-                    <button type="button" class="dropdown-close-pill" data-action="close-venue-dropdown" aria-label="Close venue suggestions">
-                      <span>Close</span>
-                      ${icon("close")}
+                    <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall dropdown-close-pill" data-action="close-venue-dropdown" aria-label="Close venue suggestions">
+                      <span class="MuiButton-label">Close</span>
+                      ${muiIconSlot("close", "end")}
                     </button>
                   </div>
                   <div class="venue-dropdown-list" id="venue-dropdown-list">
@@ -1412,12 +1413,12 @@
               </div>
               <a
                 id="verify-maps-link"
-                class="verify-maps-link"
+                class="MuiButtonBase-root MuiButton-root MuiButton-text verify-maps-link"
                 href="${d.lat && d.lon ? `https://www.openstreetmap.org/?mlat=${encodeURIComponent(d.lat)}&mlon=${encodeURIComponent(d.lon)}#map=17/${encodeURIComponent(d.lat)}/${encodeURIComponent(d.lon)}` : buildMapsUrl((d.venueName ? d.venueName + " " : "") + (d.venueLocation || "Triplicane Chennai"))}"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                ${icon("external")}<span>View on OpenStreetMap</span>
+                ${muiIconSlot("external", "start")}<span class="MuiButton-label">View on OpenStreetMap</span>
               </a>
               <div class="form-error ${errs.venueLocation ? "is-visible" : ""}" id="err-venueLocation">${escapeHtml(errs.venueLocation || "")}</div>
             </div>
@@ -1559,7 +1560,7 @@
             <div class="form-error ${errs.payment ? "is-visible" : ""}" id="err-payment">${escapeHtml(errs.payment || "")}</div>
           </section>
 
-          <button type="submit" class="btn btn-primary btn-lg btn-block">
+          <button type="submit" class="MuiButtonBase-root MuiButton-root MuiButton-sizeLarge MuiButton-fullWidth MuiButton-contained MuiButton-containedPrimary btn btn-primary btn-lg btn-block">
             ${isEditing ? "Save Changes" : "Create Session"}
           </button>
         </form>
@@ -1631,31 +1632,31 @@
         // STRICT 3 buttons on exact same horizontal line: Manage | Edit | Cancel
         actionRowHtml = `
           <div class="action-row-3">
-            <button type="button" class="btn btn-accent-soft" data-action="open-manage" data-id="${session.id}">${icon("settings")}<span>Manage</span></button>
-            <button type="button" class="btn btn-secondary" data-action="edit-session" data-id="${session.id}">${icon("edit")}<span>Edit</span></button>
-            <button type="button" class="btn btn-danger-soft" data-action="confirm-cancel" data-id="${session.id}">${icon("close")}<span>Cancel</span></button>
+            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-soft MuiButton-softPrimary btn btn-accent-soft" data-action="open-manage" data-id="${session.id}">${muiIconSlot("settings", "start")}<span class="MuiButton-label">Manage</span></button>
+            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary" data-action="edit-session" data-id="${session.id}">${muiIconSlot("edit", "start")}<span class="MuiButton-label">Edit</span></button>
+            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-soft MuiButton-softError btn btn-danger-soft" data-action="confirm-cancel" data-id="${session.id}">${muiIconSlot("close", "start")}<span class="MuiButton-label">Cancel</span></button>
           </div>
         `;
       } else if (lifecycle === "completed") {
         // STRICT 2 buttons on exact same horizontal line: Edit | Close
         actionRowHtml = `
           <div class="action-row-2">
-            <button type="button" class="btn btn-secondary" data-action="edit-session" data-id="${session.id}">${icon("edit")}<span>Edit</span></button>
-            <button type="button" class="btn btn-accent-soft" data-action="confirm-close" data-id="${session.id}">${icon("check")}<span>Close</span></button>
+            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary" data-action="edit-session" data-id="${session.id}">${muiIconSlot("edit", "start")}<span class="MuiButton-label">Edit</span></button>
+            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-soft MuiButton-softPrimary btn btn-accent-soft" data-action="confirm-close" data-id="${session.id}">${muiIconSlot("check", "start")}<span class="MuiButton-label">Close</span></button>
           </div>
         `;
       } else {
         // Archived or Cancelled: Review Payments | Details
         actionRowHtml = `
           <div class="action-row-2">
-            <button type="button" class="btn btn-accent-soft" data-action="open-manage" data-id="${session.id}">${icon("upi")}<span>Review Payments</span></button>
-            <button type="button" class="btn btn-secondary" data-action="open-detail" data-id="${session.id}" data-back="my-sessions">${icon("eye")}<span>Details</span></button>
+            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-soft MuiButton-softPrimary btn btn-accent-soft" data-action="open-manage" data-id="${session.id}">${muiIconSlot("upi", "start")}<span class="MuiButton-label">Review Payments</span></button>
+            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary" data-action="open-detail" data-id="${session.id}" data-back="my-sessions">${muiIconSlot("eye", "start")}<span class="MuiButton-label">Details</span></button>
           </div>
         `;
       }
     } else {
       actionRowHtml = `
-        <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="open-detail" data-id="${session.id}" data-back="my-sessions">${icon("eye")}<span>View Details</span></button>
+        <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-fullWidth MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary btn-sm btn-block" data-action="open-detail" data-id="${session.id}" data-back="my-sessions">${muiIconSlot("eye", "start")}<span class="MuiButton-label">View Details</span></button>
       `;
     }
 
@@ -1713,8 +1714,8 @@
         <h3>No upcoming sessions</h3>
         <p>Join a local game on Explore or host your own match in Triplicane.</p>
         <div class="empty-state-actions">
-          <button type="button" class="btn btn-secondary" data-nav="explore">Explore Games</button>
-          <button type="button" class="btn btn-primary" data-nav="host">Host a Session</button>
+          <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary" data-nav="explore">Explore Games</button>
+          <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-contained MuiButton-containedPrimary btn btn-primary" data-nav="host">Host a Session</button>
         </div>
       </div>
     `;
@@ -1788,8 +1789,8 @@
             title: "Couldn't load management view",
             desc: "This hosted session may have been removed or failed to load from storage.",
             actionsHtml: `
-              <button type="button" class="btn btn-secondary" data-nav="my-sessions">Back to My Sessions</button>
-              <button type="button" class="btn btn-primary" data-nav="host">Host New Game</button>
+              <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary" data-nav="my-sessions">Back to My Sessions</button>
+              <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-contained MuiButton-containedPrimary btn btn-primary" data-nav="host">Host New Game</button>
             `,
           })}
         </div>
@@ -1806,20 +1807,20 @@
     if (lifecycle === "upcoming" || lifecycle === "live") {
       overviewActions = `
         <div class="action-row-2">
-          <button type="button" class="btn btn-secondary" data-action="edit-session" data-id="${session.id}">${icon("edit")}<span>Edit</span></button>
-          <button type="button" class="btn btn-danger-soft" data-action="confirm-cancel" data-id="${session.id}">${icon("close")}<span>Cancel</span></button>
+          <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary" data-action="edit-session" data-id="${session.id}">${muiIconSlot("edit", "start")}<span class="MuiButton-label">Edit</span></button>
+          <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-soft MuiButton-softError btn btn-danger-soft" data-action="confirm-cancel" data-id="${session.id}">${muiIconSlot("close", "start")}<span class="MuiButton-label">Cancel</span></button>
         </div>
       `;
     } else if (lifecycle === "completed") {
       overviewActions = `
         <div class="action-row-2">
-          <button type="button" class="btn btn-secondary" data-action="edit-session" data-id="${session.id}">${icon("edit")}<span>Edit</span></button>
-          <button type="button" class="btn btn-accent-soft" data-action="confirm-close" data-id="${session.id}">${icon("check")}<span>Close</span></button>
+          <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary" data-action="edit-session" data-id="${session.id}">${muiIconSlot("edit", "start")}<span class="MuiButton-label">Edit</span></button>
+          <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-soft MuiButton-softPrimary btn btn-accent-soft" data-action="confirm-close" data-id="${session.id}">${muiIconSlot("check", "start")}<span class="MuiButton-label">Close</span></button>
         </div>
       `;
     } else {
       overviewActions = `
-        <button type="button" class="btn btn-secondary btn-block" data-action="open-detail" data-id="${session.id}" data-back="manage">${icon("eye")}<span>View Public Details</span></button>
+        <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-fullWidth MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary btn-block" data-action="open-detail" data-id="${session.id}" data-back="manage">${muiIconSlot("eye", "start")}<span class="MuiButton-label">View Public Details</span></button>
       `;
     }
 
@@ -1835,7 +1836,7 @@
     ]
       .map(
         (c) => `
-      <button type="button" class="filter-chip ${ui.manageFilter === c.id ? "is-active" : ""}" data-action="manage-filter" data-filter="${c.id}">
+      <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall filter-chip ${ui.manageFilter === c.id ? "is-active" : ""}" data-action="manage-filter" data-filter="${c.id}">
         <span>${c.label}</span>
         <span class="chip-count">${c.count}</span>
       </button>
@@ -1876,7 +1877,7 @@
             compact: true,
             title: "No players joined yet",
             desc: "Share your game link or venue details so players in Triplicane can claim a spot.",
-            actionsHtml: `<button type="button" class="btn btn-secondary btn-sm" data-action="open-detail" data-id="${session.id}" data-back="manage">${icon("eye")}<span>View Public Details</span></button>`,
+            actionsHtml: `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary btn-sm" data-action="open-detail" data-id="${session.id}" data-back="manage">${muiIconSlot("eye", "start")}<span class="MuiButton-label">View Public Details</span></button>`,
           })
         : renderEmptyState({
             iconName: "search",
@@ -1884,13 +1885,13 @@
             compact: true,
             title: `No ${ui.manageFilter} players`,
             desc: "Try switching the status filter to see everyone on the roster.",
-            actionsHtml: `<button type="button" class="btn btn-secondary btn-sm" data-action="manage-filter" data-filter="all">Show All Players</button>`,
+            actionsHtml: `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary btn-sm" data-action="manage-filter" data-filter="all">Show All Players</button>`,
           });
 
     return `
       <div class="page-pad">
         <div class="page-header-with-back">
-          <button type="button" class="icon-btn" data-action="go-manage-back" aria-label="Back to My Sessions">${icon("back")}</button>
+          <button type="button" class="MuiButtonBase-root MuiIconButton-root icon-btn" data-action="go-manage-back" aria-label="Back to My Sessions">${icon("back")}</button>
           <div style="flex:1;min-width:0">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
               ${getLifecycleBadgeHtml(lifecycle)}
@@ -1998,8 +1999,8 @@
                 : "Browse upcoming games nearby and claim your spot.",
             actionsHtml:
               ui.profileTab === "hosted"
-                ? `<button type="button" class="btn btn-primary btn-sm" data-nav="host">Host a Session</button>`
-                : `<button type="button" class="btn btn-primary btn-sm" data-nav="explore">Explore Games</button>`,
+                ? `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-contained MuiButton-containedPrimary btn btn-primary btn-sm" data-nav="host">Host a Session</button>`
+                : `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-contained MuiButton-containedPrimary btn btn-primary btn-sm" data-nav="explore">Explore Games</button>`,
           });
 
     const signedOutBanner = p.signedOut
@@ -2009,7 +2010,7 @@
           <div style="font-size:14px;font-weight: 600;color:var(--amber);">Signed out locally</div>
           <div class="form-hint">Log in with your name & mobile number anytime.</div>
         </div>
-        <button type="button" class="btn btn-primary btn-sm" data-action="open-login">Log In</button>
+        <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-contained MuiButton-containedPrimary btn btn-primary btn-sm" data-action="open-login">Log In</button>
       </div>
     `
       : "";
@@ -2026,7 +2027,7 @@
             <div class="profile-loc">${escapeHtml(p.mobile ? formatPhone(p.mobile) : p.neighborhood)}</div>
             <div class="profile-since">${escapeHtml(p.neighborhood)} · ${escapeHtml(p.memberSince)}</div>
           </div>
-          <button type="button" class="icon-btn" data-action="open-edit-profile" aria-label="Edit profile">
+          <button type="button" class="MuiButtonBase-root MuiIconButton-root icon-btn" data-action="open-edit-profile" aria-label="Edit profile">
             ${icon("edit")}
           </button>
         </section>
@@ -2167,7 +2168,7 @@
                 <span class="brand-sub">Triplicane, Chennai</span>
               </span>
             </div>
-            <button type="button" class="icon-btn" data-action="toggle-theme" aria-label="Switch theme">
+            <button type="button" class="MuiButtonBase-root MuiIconButton-root icon-btn" data-action="toggle-theme" aria-label="Switch theme">
               ${icon(currentTheme === "dark" ? "sun" : "moon")}
             </button>
           </div>
@@ -2201,7 +2202,7 @@
               </label>
             </div>
 
-            <button type="submit" class="btn btn-primary btn-lg btn-block">${icon("join")}<span>Continue to Aada Va</span></button>
+            <button type="submit" class="MuiButtonBase-root MuiButton-root MuiButton-sizeLarge MuiButton-fullWidth MuiButton-contained MuiButton-containedPrimary btn btn-primary btn-lg btn-block">${muiIconSlot("join", "start")}<span class="MuiButton-label">Continue to Aada Va</span></button>
           </form>
         </div>
       </div>
@@ -2274,8 +2275,8 @@
         <h3 class="dialog-title" id="confirm-dialog-title">${escapeHtml(title)}</h3>
         <p class="dialog-body">${body}</p>
         <div class="dialog-actions-row">
-          <button type="button" class="btn btn-secondary" data-action="close-modal">Cancel</button>
-          <button type="button" class="btn ${tone === "danger" ? "btn-danger" : "btn-primary"}" id="confirm-ok-btn">${escapeHtml(confirmLabel)}</button>
+          <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary" data-action="close-modal">Cancel</button>
+          <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium btn ${tone === "danger" ? "btn-danger" : "btn-primary"}" id="confirm-ok-btn">${escapeHtml(confirmLabel)}</button>
         </div>
       </div>
     `);
@@ -2292,9 +2293,9 @@
         <h3 class="dialog-title">${isEditing ? "Changes Saved!" : "Session Published!"}</h3>
         <p class="dialog-body"><strong>${escapeHtml(session.title)}</strong> at ${escapeHtml(session.venueName)} is ready for players in Triplicane.</p>
         <div class="dialog-actions">
-          <button type="button" class="btn btn-primary btn-block" id="suc-view-btn">View Session</button>
-          <button type="button" class="btn btn-accent-soft btn-block" id="suc-manage-btn">Manage</button>
-          <button type="button" class="btn btn-secondary btn-block" id="suc-another-btn">Create Another</button>
+          <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-fullWidth MuiButton-contained MuiButton-containedPrimary btn btn-primary btn-block" id="suc-view-btn">View Session</button>
+          <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-fullWidth MuiButton-soft MuiButton-softPrimary btn btn-accent-soft btn-block" id="suc-manage-btn">Manage</button>
+          <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-fullWidth MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary btn-block" id="suc-another-btn">Create Another</button>
         </div>
       </div>
     `);
@@ -2327,7 +2328,7 @@
             compact: true,
             title: "Session unavailable",
             desc: "This game couldn't be loaded or was removed.",
-            actionsHtml: `<button type="button" class="btn btn-primary" data-action="close-modal">Close</button>`,
+            actionsHtml: `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-contained MuiButton-containedPrimary btn btn-primary" data-action="close-modal">Close</button>`,
           })}
         </div>
       `);
@@ -2344,8 +2345,8 @@
             title: "No slots available",
             desc: "All spots for this session are filled. Explore other upcoming games nearby.",
             actionsHtml: `
-              <button type="button" class="btn btn-secondary" data-action="close-modal">Close</button>
-              <button type="button" class="btn btn-primary" data-nav="explore">Explore Games</button>
+              <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary" data-action="close-modal">Close</button>
+              <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-contained MuiButton-containedPrimary btn btn-primary" data-nav="explore">Explore Games</button>
             `,
           })}
         </div>
@@ -2366,7 +2367,7 @@
               <div class="sheet-title">You're on the roster</div>
               <div class="sheet-subtitle">${escapeHtml(session.title)} · ${escapeHtml(session.venueName)}</div>
             </div>
-            <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close" style="width:40px;height:40px;">${icon("close")}</button>
+            <button type="button" class="MuiButtonBase-root MuiIconButton-root icon-btn" data-action="close-modal" aria-label="Close" style="width:40px;height:40px;">${icon("close")}</button>
           </div>
           <div class="surface-card" style="padding:14px;margin-bottom:14px;display:flex;flex-direction:column;gap:8px;">
             <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -2386,7 +2387,7 @@
               ${getPaymentStatusBadgeHtml((me && me.paymentStatus) || (isCashPass ? "cash" : "pending"))}
             </div>
           </div>
-          <button type="button" class="btn btn-primary btn-block" data-action="close-modal">Done</button>
+          <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-fullWidth MuiButton-contained MuiButton-containedPrimary btn btn-primary btn-block" data-action="close-modal">Done</button>
         </div>
       `);
       return;
@@ -2440,7 +2441,7 @@
                 <div class="copy-row-label">UPI ID</div>
                 <div class="copy-row-val">${escapeHtml(session.upiId)}</div>
               </div>
-              <button type="button" class="copy-btn" data-copy-val="${escapeHtml(session.upiId)}" data-copy-label="UPI ID">${icon("copy")}<span>Copy</span></button>
+              <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall copy-btn" data-copy-val="${escapeHtml(session.upiId)}" data-copy-label="UPI ID">${muiIconSlot("copy", "start")}<span class="MuiButton-label">Copy</span></button>
             </div>
           `
               : ""
@@ -2453,7 +2454,7 @@
                 <div class="copy-row-label">UPI-linked Mobile</div>
                 <div class="copy-row-val">${escapeHtml(session.upiMobile)}</div>
               </div>
-              <button type="button" class="copy-btn" data-copy-val="${escapeHtml(session.upiMobile)}" data-copy-label="Mobile number">${icon("copy")}<span>Copy</span></button>
+              <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall copy-btn" data-copy-val="${escapeHtml(session.upiMobile)}" data-copy-label="Mobile number">${muiIconSlot("copy", "start")}<span class="MuiButton-label">Copy</span></button>
             </div>
           `
               : ""
@@ -2466,18 +2467,18 @@
       const methodsHtml = session.allowCash
         ? `
           <div class="pay-method-grid">
-            <button type="button" class="pay-method-btn ${selectedMethod === "upi" ? "is-selected" : ""}" data-pay-method="upi">
-              ${icon("upi")}<span>Pay via UPI</span>
+            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium pay-method-btn ${selectedMethod === "upi" ? "is-selected" : ""}" data-pay-method="upi">
+              ${muiIconSlot("upi", "start")}<span class="MuiButton-label">Pay via UPI</span>
             </button>
-            <button type="button" class="pay-method-btn ${selectedMethod === "cash" ? "is-selected" : ""}" data-pay-method="cash">
-              ${icon("cash")}<span>Pay in Cash</span>
+            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium pay-method-btn ${selectedMethod === "cash" ? "is-selected" : ""}" data-pay-method="cash">
+              ${muiIconSlot("cash", "start")}<span class="MuiButton-label">Pay in Cash</span>
             </button>
           </div>
         `
         : `
           <div class="pay-method-grid pay-method-grid--single">
-            <button type="button" class="pay-method-btn is-selected" data-pay-method="upi">
-              ${icon("upi")}<span>Pay via UPI (UPI Only)</span>
+            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium pay-method-btn is-selected" data-pay-method="upi">
+              ${muiIconSlot("upi", "start")}<span class="MuiButton-label">Pay via UPI (UPI Only)</span>
             </button>
           </div>
         `;
@@ -2490,7 +2491,7 @@
               <h2 class="sheet-title" id="join-sheet-title">Join ${escapeHtml(session.title)}</h2>
               <div class="sheet-subtitle tabular">${escapeHtml(formatDateLabel(session.date))} · ${formatCurrency(cpp)} per player</div>
             </div>
-            <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close" style="width:40px;height:40px;">${icon("close")}</button>
+            <button type="button" class="MuiButtonBase-root MuiIconButton-root icon-btn" data-action="close-modal" aria-label="Close" style="width:40px;height:40px;">${icon("close")}</button>
           </div>
 
           <!-- Name & Mobile (auto-filled from login memory & recorded in roster) -->
@@ -2510,7 +2511,7 @@
           ${methodsHtml}
           <div id="join-payment-panel">${renderPaymentPanel()}</div>
 
-          <button type="button" class="btn btn-primary btn-lg btn-block" id="confirm-join-btn">${icon("check")}<span>Confirm & Join · ${formatCurrency(cpp)}</span></button>
+          <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeLarge MuiButton-fullWidth MuiButton-contained MuiButton-containedPrimary btn btn-primary btn-lg btn-block" id="confirm-join-btn">${muiIconSlot("check", "start")}<span class="MuiButton-label">Confirm & Join · ${formatCurrency(cpp)}</span></button>
         </div>
       `);
 
@@ -2623,8 +2624,8 @@
                   <h2 class="dialog-title">You're on the roster!</h2>
                   <p class="dialog-body">See you at <strong>${escapeHtml(liveSession.venueName)}</strong> on ${escapeHtml(formatDateLabel(liveSession.date))} at ${escapeHtml(formatTime12(liveSession.startTime))}. Payment status: <strong>${selectedMethod === "cash" ? "Cash" : "Pending"}</strong>.</p>
                   <div class="dialog-actions-row">
-                    <button type="button" class="btn btn-secondary" id="joined-mysess-btn">My Sessions</button>
-                    <button type="button" class="btn btn-primary" data-action="close-modal">Done</button>
+                    <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary" id="joined-mysess-btn">My Sessions</button>
+                    <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-contained MuiButton-containedPrimary btn btn-primary" data-action="close-modal">Done</button>
                   </div>
                 </div>
               </div>
@@ -2700,12 +2701,12 @@
             <div style="flex:1;min-width:0">
               <div style="font-size:13px;font-weight:600;margin-bottom:6px;">Default QR Saved</div>
               <div class="qr-upload-actions">
-                <label class="btn btn-secondary btn-sm" style="cursor:pointer">
-                  ${icon("upload")}<span>Replace</span>
+                <label class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary btn-sm" style="cursor:pointer">
+                  ${muiIconSlot("upload", "start")}<span class="MuiButton-label">Replace</span>
                   <input type="file" accept="image/*" id="prof-qr-input" class="sr-only" />
                 </label>
-                <button type="button" class="btn btn-danger-soft btn-sm" id="prof-qr-remove-btn">
-                  ${icon("trash")}<span>Remove</span>
+                <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-soft MuiButton-softError btn btn-danger-soft btn-sm" id="prof-qr-remove-btn">
+                  ${muiIconSlot("trash", "start")}<span class="MuiButton-label">Remove</span>
                 </button>
               </div>
             </div>
@@ -2715,8 +2716,8 @@
       return `
         <div class="qr-upload-actions" style="align-items:center;justify-content:space-between;">
           <div class="form-hint">Auto-fills when you host a game.</div>
-          <label class="btn btn-secondary btn-sm" style="cursor:pointer">
-            ${icon("upload")}<span>Upload QR</span>
+          <label class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary btn-sm" style="cursor:pointer">
+            ${muiIconSlot("upload", "start")}<span class="MuiButton-label">Upload QR</span>
             <input type="file" accept="image/*" id="prof-qr-input" class="sr-only" />
           </label>
         </div>
@@ -2731,7 +2732,7 @@
             <h2 class="sheet-title" id="edit-prof-title">Edit Profile & Default UPI</h2>
             <div class="sheet-subtitle">Synced to WoWSQL · QR pre-fills when hosting</div>
           </div>
-          <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close" style="width:40px;height:40px;">${icon("close")}</button>
+          <button type="button" class="MuiButtonBase-root MuiIconButton-root icon-btn" data-action="close-modal" aria-label="Close" style="width:40px;height:40px;">${icon("close")}</button>
         </div>
         <form id="edit-profile-form">
           <div class="form-group">
@@ -2758,7 +2759,7 @@
             <div class="form-label">Default UPI QR Code</div>
             <div class="qr-upload-box" id="prof-qr-box">${renderProfileQrBox()}</div>
           </div>
-          <button type="submit" class="btn btn-primary btn-lg btn-block">Save Profile</button>
+          <button type="submit" class="MuiButtonBase-root MuiButton-root MuiButton-sizeLarge MuiButton-fullWidth MuiButton-contained MuiButton-containedPrimary btn btn-primary btn-lg btn-block">Save Profile</button>
         </form>
       </div>
     `);
@@ -3609,6 +3610,24 @@
         );
       }
     })();
+  });
+
+  /* Material UI TouchRipple effect for all .MuiButtonBase-root buttons */
+  document.addEventListener("pointerdown", (e) => {
+    const btn = e.target.closest(".MuiButtonBase-root, .btn, .icon-btn, .filter-chip, .pay-method-btn, .copy-btn, .dropdown-close-pill");
+    if (!btn || btn.disabled || btn.getAttribute("aria-disabled") === "true") return;
+    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const rect = btn.getBoundingClientRect();
+    const size = Math.max(rect.width, rect.height);
+    const ripple = document.createElement("span");
+    ripple.className = "MuiTouchRipple-ripple";
+    ripple.style.width = `${size}px`;
+    ripple.style.height = `${size}px`;
+    ripple.style.left = `${e.clientX - rect.left - size / 2}px`;
+    ripple.style.top = `${e.clientY - rect.top - size / 2}px`;
+    btn.appendChild(ripple);
+    ripple.addEventListener("animationend", () => ripple.remove(), { once: true });
+    setTimeout(() => { if (ripple.parentNode) ripple.remove(); }, 650);
   });
 
   /* Network offline/online awareness */
