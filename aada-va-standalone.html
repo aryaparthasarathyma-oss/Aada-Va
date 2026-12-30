@@ -1333,10 +1333,26 @@ img {
   height: 16px;
 }
 
-.session-card-footer--stacked {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
+.session-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 420px) {
+  .session-card-footer--joined {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .session-card-footer--joined .session-card-actions {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
 }
 
 .detail-cta-row {
@@ -5759,9 +5775,9 @@ img {
     if (hosting) {
       actionBtn = `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-soft MuiButton-softPrimary btn btn-accent-soft btn-sm" data-action="open-manage" data-id="${session.id}">${muiIconSlot("settings", "start")}<span class="MuiButton-label">Manage</span></button>`;
     } else if (joined) {
-      footerClass = "session-card-footer session-card-footer--stacked";
+      footerClass = "session-card-footer session-card-footer--joined";
       actionBtn = `
-        <div class="action-row-2">
+        <div class="session-card-actions">
           ${
             needsPayment
               ? `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-contained MuiButton-containedPrimary btn btn-primary btn-sm" data-action="open-pay" data-id="${session.id}">${muiIconSlot("upi", "start")}<span class="MuiButton-label">Pay Now</span></button>`
