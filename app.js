@@ -771,7 +771,7 @@
           iconName: "calendar",
           tone: "muted",
           title: "No games scheduled",
-          desc: "Be the first to host a live game in Triplicane.",
+          desc: "Be the first to host a live game.",
           actionsHtml: `
             <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-contained MuiButton-containedPrimary btn btn-primary" data-nav="host">Host a Session</button>
           `,
@@ -798,7 +798,6 @@
             <span class="brand-crest">${crestSvg()}</span>
             <span class="brand-text">
               <span class="brand-wordmark">AADA <span class="brand-accent">VA</span></span>
-              <span class="brand-sub">Triplicane, Chennai</span>
             </span>
           </button>
           <div class="topbar-actions">
@@ -813,7 +812,7 @@
 
         <section class="explore-hero">
           <h1 class="page-title">Find Your Next Game</h1>
-          <p class="page-subtitle">Join turf football, box cricket, indoor shuttles, and dusk pickleball hosted by players across Triplicane.</p>
+          <p class="page-subtitle">Join turf football, box cricket, indoor shuttles, and dusk pickleball hosted by players.</p>
         </section>
 
         <div class="search-drawer ${ui.searchOpen ? "is-open" : ""}" id="search-drawer">
@@ -1436,7 +1435,7 @@
           <div class="page-header">
             <div>
               <h1 class="page-title">Host a Game</h1>
-              <p class="page-subtitle">Set the turf, time, and cost split. Players in Triplicane can join right away.</p>
+              <p class="page-subtitle">Set the turf, time, and cost split. Players can join right away.</p>
             </div>
           </div>
         `
@@ -1793,7 +1792,7 @@
       <div class="empty-state">
         <div class="empty-state-icon">${icon("sessions")}</div>
         <h3>No upcoming sessions</h3>
-        <p>Join a local game on Explore or host your own match in Triplicane.</p>
+        <p>Join a local game on Explore or host your own match.</p>
         <div class="empty-state-actions">
           <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary" data-nav="explore">Explore Games</button>
           <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-contained MuiButton-containedPrimary btn btn-primary" data-nav="host">Host a Session</button>
@@ -1957,7 +1956,7 @@
             tone: "muted",
             compact: true,
             title: "No players joined yet",
-            desc: "Share your game link or venue details so players in Triplicane can claim a spot.",
+            desc: "Share your game link or venue details so players can claim a spot.",
             actionsHtml: `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary btn-sm" data-action="open-detail" data-id="${session.id}" data-back="manage">${muiIconSlot("eye", "start")}<span class="MuiButton-label">View Public Details</span></button>`,
           })
         : renderEmptyState({
@@ -2077,7 +2076,7 @@
             title: ui.profileTab === "hosted" ? "No hosted games yet" : "No joined games yet",
             desc:
               ui.profileTab === "hosted"
-                ? "Start your first turf, shuttle, pickleball, or box cricket session in Triplicane."
+                ? "Start your first turf, shuttle, pickleball, or box cricket session."
                 : "Browse upcoming games nearby and claim your spot.",
             actionsHtml:
               ui.profileTab === "hosted"
@@ -2247,7 +2246,6 @@
               <span class="brand-crest">${crestSvg()}</span>
               <span class="brand-text">
                 <span class="brand-wordmark">AADA <span class="brand-accent">VA</span></span>
-                <span class="brand-sub">Triplicane, Chennai</span>
               </span>
             </div>
             <button type="button" class="MuiButtonBase-root MuiIconButton-root icon-btn" data-action="toggle-theme" aria-label="Switch theme">
