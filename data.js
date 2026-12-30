@@ -126,6 +126,7 @@
       memberSince: "Member",
       upiId: "",
       upiMobile: "",
+      qrDataUrl: "",
       reminders: true,
       defaultCashAllowed: true,
       rememberMe: true,
