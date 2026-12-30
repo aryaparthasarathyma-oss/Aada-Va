@@ -1278,6 +1278,101 @@ img {
   border-color: var(--border-strong);
 }
 
+.session-card--clickable,
+.my-session-card--clickable {
+  cursor: pointer;
+}
+
+.my-session-card--clickable:hover {
+  border-color: var(--border-strong);
+}
+
+.card-media-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.card-share-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-pill);
+  background: rgba(15, 23, 42, 0.72);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(8px);
+}
+
+.card-share-btn:hover {
+  background: rgba(15, 23, 42, 0.90);
+}
+
+.card-share-btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.session-card-footer--stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.detail-cta-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  width: 100%;
+}
+
+.join-slot-summary {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  margin-bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.join-slot-summary-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.join-slot-venue {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.join-slot-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.join-slot-meta svg {
+  width: 13px;
+  height: 13px;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
 .session-card-media {
   position: relative;
   width: 100%;
@@ -1658,6 +1753,17 @@ img {
   border-color: var(--border-strong);
 }
 
+.detail-hero-share {
+  position: absolute;
+  top: calc(14px + var(--safe-top));
+  right: 16px;
+  z-index: 3;
+  background: var(--surface-solid);
+  color: var(--text-primary);
+  backdrop-filter: blur(10px);
+  border-color: var(--border-strong);
+}
+
 .detail-hero-content {
   position: absolute;
   left: 16px;
@@ -2019,6 +2125,18 @@ img {
 .detail-sticky-bar .btn {
   flex: 1;
   max-width: 240px;
+}
+
+.detail-sticky-bar .detail-cta-row {
+  flex: 1;
+  min-width: 0;
+  max-width: 260px;
+}
+
+.detail-sticky-bar .detail-cta-row .btn {
+  max-width: none;
+  padding: 0 12px;
+  font-size: 13px;
 }
 
 .desktop-action-card {
