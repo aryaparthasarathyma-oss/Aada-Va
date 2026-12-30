@@ -1,0 +1,9 @@
+{
+  "name": "aada-va",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Aada Va — Local sports community app for Triplicane, Chennai",
+  "scripts": {
+    "build": "echo Static site ready"
+  }
+}
