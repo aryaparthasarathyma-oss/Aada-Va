@@ -158,7 +158,7 @@
           ${icon("alert")}
           <span>You're offline — showing saved games on this device.</span>
         </div>
-        <button type="button" class="btn btn-secondary btn-sm" data-action="retry-load">${icon("reset")} Retry</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="retry-load">${icon("reset")}<span>Retry</span></button>
       </div>
     `;
   }
@@ -518,13 +518,13 @@
 
     let actionBtn = "";
     if (hosting) {
-      actionBtn = `<button type="button" class="btn btn-accent-soft btn-sm" data-action="open-manage" data-id="${session.id}">${icon("settings")} Manage</button>`;
+      actionBtn = `<button type="button" class="btn btn-accent-soft btn-sm" data-action="open-manage" data-id="${session.id}">${icon("settings")}<span>Manage</span></button>`;
     } else if (joined) {
-      actionBtn = `<button type="button" class="btn btn-green-soft btn-sm" data-action="open-detail" data-id="${session.id}">${icon("check")} Joined</button>`;
+      actionBtn = `<button type="button" class="btn btn-green-soft btn-sm" data-action="open-detail" data-id="${session.id}">${icon("check")}<span>Joined</span></button>`;
     } else if (spotsLeft === 0) {
       actionBtn = `<button type="button" class="btn btn-secondary btn-sm" disabled>Full</button>`;
     } else {
-      actionBtn = `<button type="button" class="btn btn-primary btn-sm" data-action="quick-join" data-id="${session.id}">${icon("join")} Join Session</button>`;
+      actionBtn = `<button type="button" class="btn btn-primary btn-sm" data-action="quick-join" data-id="${session.id}">${icon("join")}<span>Join Session</span></button>`;
     }
 
     const spotsText =
@@ -541,7 +541,7 @@
           <div class="session-card-scrim"></div>
           <div class="card-media-top">
             <div class="card-media-left">
-              <span class="badge badge-dark">${icon(sport.id)} ${escapeHtml(sport.label)}</span>
+              <span class="badge badge-dark">${icon(sport.id)}<span>${escapeHtml(sport.label)}</span></span>
               ${statusBadge}
             </div>
             <span class="price-badge">${formatCurrency(cpp)}<span>/player</span></span>
@@ -644,7 +644,7 @@
           title: "Couldn't load games",
           desc: "Something went wrong while reading saved sessions on this device. Retry or restore sample data.",
           actionsHtml: `
-            <button type="button" class="btn btn-secondary" data-action="retry-load">${icon("reset")} Retry</button>
+            <button type="button" class="btn btn-secondary" data-action="retry-load">${icon("reset")}<span>Retry</span></button>
             <button type="button" class="btn btn-primary" data-action="confirm-reset-data">Restore Sample Data</button>
           `,
         })
@@ -743,7 +743,7 @@
     const cls = fullWidth ? "btn btn-lg btn-block" : "btn btn-lg";
 
     if (hosting) {
-      return `<button type="button" class="${cls} btn-accent-soft" data-action="open-manage" data-id="${session.id}">${icon("settings")} Manage Session</button>`;
+      return `<button type="button" class="${cls} btn-accent-soft" data-action="open-manage" data-id="${session.id}">${icon("settings")}<span>Manage Session</span></button>`;
     }
     if (lifecycle === "cancelled") {
       return `<button type="button" class="${cls} btn-secondary" disabled>Session Cancelled</button>`;
@@ -752,12 +752,12 @@
       return `<button type="button" class="${cls} btn-secondary" disabled>Session Ended</button>`;
     }
     if (joined) {
-      return `<button type="button" class="${cls} btn-green-soft" data-action="open-pass" data-id="${session.id}">${icon("check")} You're In — View Pass</button>`;
+      return `<button type="button" class="${cls} btn-green-soft" data-action="open-pass" data-id="${session.id}">${icon("check")}<span>You're In — View Pass</span></button>`;
     }
     if (spotsLeft === 0) {
       return `<button type="button" class="${cls} btn-secondary" disabled>Session Full</button>`;
     }
-    return `<button type="button" class="${cls} btn-primary" data-action="open-join" data-id="${session.id}">${icon("join")} Join Session</button>`;
+    return `<button type="button" class="${cls} btn-primary" data-action="open-join" data-id="${session.id}">${icon("join")}<span>Join Session</span></button>`;
   }
 
   function renderDetail() {
@@ -820,7 +820,7 @@
         </button>
         <div class="detail-hero-content">
           <div class="detail-hero-badges">
-            <span class="badge badge-dark">${icon(sport.id)} ${escapeHtml(sport.label)}</span>
+            <span class="badge badge-dark">${icon(sport.id)}<span>${escapeHtml(sport.label)}</span></span>
             ${statusBadge}
           </div>
           <h1 class="detail-title">${escapeHtml(session.title)}</h1>
@@ -867,7 +867,7 @@
               ${triplicaneMapSvg(session.venueName, session.mapX, session.mapY)}
             </div>
             <a class="btn btn-secondary btn-block" href="${buildMapsUrl(session.venueName + " " + session.venueLocation)}" target="_blank" rel="noopener noreferrer">
-              ${icon("external")} Open in Google Maps
+              ${icon("external")}<span>Open in Google Maps</span>
             </a>
           </section>
 
@@ -881,10 +881,10 @@
               </div>
             </div>
             <div class="payment-mode-pills">
-              <span class="badge badge-orange">${icon("upi")} Pay via UPI</span>
+              <span class="badge badge-orange">${icon("upi")}<span>Pay via UPI</span></span>
               ${
                 session.allowCash
-                  ? `<span class="badge badge-sky">${icon("cash")} Cash Allowed</span>`
+                  ? `<span class="badge badge-sky">${icon("cash")}<span>Cash Allowed</span></span>`
                   : `<span class="badge badge-muted">UPI Only · No Cash</span>`
               }
             </div>
@@ -1197,11 +1197,11 @@
           <div style="font-size:13px;font-weight:600;margin-bottom:6px;">Custom QR Ready</div>
           <div class="qr-upload-actions">
             <label class="btn btn-secondary btn-sm" style="cursor:pointer">
-              ${icon("upload")} Replace
+              ${icon("upload")}<span>Replace</span>
               <input type="file" accept="image/*" id="qr-file-input" class="sr-only" />
             </label>
             <button type="button" class="btn btn-danger-soft btn-sm" data-action="confirm-remove-qr">
-              ${icon("trash")} Remove
+              ${icon("trash")}<span>Remove</span>
             </button>
           </div>
         </div>
@@ -1211,7 +1211,7 @@
       <div class="qr-upload-actions" style="align-items:center;justify-content:space-between;">
         <div class="form-hint">Optional — upload your UPI QR image, or we'll generate a crisp Aada Va QR automatically.</div>
         <label class="btn btn-secondary btn-sm" style="cursor:pointer">
-          ${icon("upload")} Upload QR
+          ${icon("upload")}<span>Upload QR</span>
           <input type="file" accept="image/*" id="qr-file-input" class="sr-only" />
         </label>
       </div>
@@ -1297,7 +1297,7 @@
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                ${icon("external")} Verify location on Google Maps
+                ${icon("external")}<span>Verify location on Google Maps</span>
               </a>
               <div class="form-error ${errs.venueLocation ? "is-visible" : ""}" id="err-venueLocation">${escapeHtml(errs.venueLocation || "")}</div>
             </div>
@@ -1503,31 +1503,31 @@
         // STRICT 3 buttons on exact same horizontal line: Manage | Edit | Cancel
         actionRowHtml = `
           <div class="action-row-3">
-            <button type="button" class="btn btn-accent-soft" data-action="open-manage" data-id="${session.id}">${icon("settings")} Manage</button>
-            <button type="button" class="btn btn-secondary" data-action="edit-session" data-id="${session.id}">${icon("edit")} Edit</button>
-            <button type="button" class="btn btn-danger-soft" data-action="confirm-cancel" data-id="${session.id}">${icon("close")} Cancel</button>
+            <button type="button" class="btn btn-accent-soft" data-action="open-manage" data-id="${session.id}">${icon("settings")}<span>Manage</span></button>
+            <button type="button" class="btn btn-secondary" data-action="edit-session" data-id="${session.id}">${icon("edit")}<span>Edit</span></button>
+            <button type="button" class="btn btn-danger-soft" data-action="confirm-cancel" data-id="${session.id}">${icon("close")}<span>Cancel</span></button>
           </div>
         `;
       } else if (lifecycle === "completed") {
         // STRICT 2 buttons on exact same horizontal line: Edit | Close
         actionRowHtml = `
           <div class="action-row-2">
-            <button type="button" class="btn btn-secondary" data-action="edit-session" data-id="${session.id}">${icon("edit")} Edit</button>
-            <button type="button" class="btn btn-accent-soft" data-action="confirm-close" data-id="${session.id}">${icon("check")} Close</button>
+            <button type="button" class="btn btn-secondary" data-action="edit-session" data-id="${session.id}">${icon("edit")}<span>Edit</span></button>
+            <button type="button" class="btn btn-accent-soft" data-action="confirm-close" data-id="${session.id}">${icon("check")}<span>Close</span></button>
           </div>
         `;
       } else {
         // Archived or Cancelled: Review Payments | Details
         actionRowHtml = `
           <div class="action-row-2">
-            <button type="button" class="btn btn-accent-soft" data-action="open-manage" data-id="${session.id}">${icon("upi")} Review Payments</button>
-            <button type="button" class="btn btn-secondary" data-action="open-detail" data-id="${session.id}" data-back="my-sessions">${icon("eye")} Details</button>
+            <button type="button" class="btn btn-accent-soft" data-action="open-manage" data-id="${session.id}">${icon("upi")}<span>Review Payments</span></button>
+            <button type="button" class="btn btn-secondary" data-action="open-detail" data-id="${session.id}" data-back="my-sessions">${icon("eye")}<span>Details</span></button>
           </div>
         `;
       }
     } else {
       actionRowHtml = `
-        <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="open-detail" data-id="${session.id}" data-back="my-sessions">${icon("eye")} View Details</button>
+        <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="open-detail" data-id="${session.id}" data-back="my-sessions">${icon("eye")}<span>View Details</span></button>
       `;
     }
 
@@ -1678,20 +1678,20 @@
     if (lifecycle === "upcoming" || lifecycle === "live") {
       overviewActions = `
         <div class="action-row-2">
-          <button type="button" class="btn btn-secondary" data-action="edit-session" data-id="${session.id}">${icon("edit")} Edit</button>
-          <button type="button" class="btn btn-danger-soft" data-action="confirm-cancel" data-id="${session.id}">${icon("close")} Cancel</button>
+          <button type="button" class="btn btn-secondary" data-action="edit-session" data-id="${session.id}">${icon("edit")}<span>Edit</span></button>
+          <button type="button" class="btn btn-danger-soft" data-action="confirm-cancel" data-id="${session.id}">${icon("close")}<span>Cancel</span></button>
         </div>
       `;
     } else if (lifecycle === "completed") {
       overviewActions = `
         <div class="action-row-2">
-          <button type="button" class="btn btn-secondary" data-action="edit-session" data-id="${session.id}">${icon("edit")} Edit</button>
-          <button type="button" class="btn btn-accent-soft" data-action="confirm-close" data-id="${session.id}">${icon("check")} Close</button>
+          <button type="button" class="btn btn-secondary" data-action="edit-session" data-id="${session.id}">${icon("edit")}<span>Edit</span></button>
+          <button type="button" class="btn btn-accent-soft" data-action="confirm-close" data-id="${session.id}">${icon("check")}<span>Close</span></button>
         </div>
       `;
     } else {
       overviewActions = `
-        <button type="button" class="btn btn-secondary btn-block" data-action="open-detail" data-id="${session.id}" data-back="manage">${icon("eye")} View Public Details</button>
+        <button type="button" class="btn btn-secondary btn-block" data-action="open-detail" data-id="${session.id}" data-back="manage">${icon("eye")}<span>View Public Details</span></button>
       `;
     }
 
@@ -1748,7 +1748,7 @@
             compact: true,
             title: "No players joined yet",
             desc: "Share your game link or venue details so players in Triplicane can claim a spot.",
-            actionsHtml: `<button type="button" class="btn btn-secondary btn-sm" data-action="open-detail" data-id="${session.id}" data-back="manage">${icon("eye")} View Public Details</button>`,
+            actionsHtml: `<button type="button" class="btn btn-secondary btn-sm" data-action="open-detail" data-id="${session.id}" data-back="manage">${icon("eye")}<span>View Public Details</span></button>`,
           })
         : renderEmptyState({
             iconName: "search",
@@ -2073,7 +2073,7 @@
               </label>
             </div>
 
-            <button type="submit" class="btn btn-primary btn-lg btn-block">${icon("join")} Continue to Aada Va</button>
+            <button type="submit" class="btn btn-primary btn-lg btn-block">${icon("join")}<span>Continue to Aada Va</span></button>
             <button type="button" class="login-demo-link" data-action="quick-demo-login">Quick demo: Karthik Rajan · 98401 44512</button>
           </form>
         </div>
@@ -2313,7 +2313,7 @@
                 <div class="copy-row-label">UPI ID</div>
                 <div class="copy-row-val">${escapeHtml(session.upiId)}</div>
               </div>
-              <button type="button" class="copy-btn" data-copy-val="${escapeHtml(session.upiId)}" data-copy-label="UPI ID">${icon("copy")} Copy</button>
+              <button type="button" class="copy-btn" data-copy-val="${escapeHtml(session.upiId)}" data-copy-label="UPI ID">${icon("copy")}<span>Copy</span></button>
             </div>
           `
               : ""
@@ -2326,7 +2326,7 @@
                 <div class="copy-row-label">UPI-linked Mobile</div>
                 <div class="copy-row-val">${escapeHtml(session.upiMobile)}</div>
               </div>
-              <button type="button" class="copy-btn" data-copy-val="${escapeHtml(session.upiMobile)}" data-copy-label="Mobile number">${icon("copy")} Copy</button>
+              <button type="button" class="copy-btn" data-copy-val="${escapeHtml(session.upiMobile)}" data-copy-label="Mobile number">${icon("copy")}<span>Copy</span></button>
             </div>
           `
               : ""
@@ -2340,17 +2340,17 @@
         ? `
           <div class="pay-method-grid">
             <button type="button" class="pay-method-btn ${selectedMethod === "upi" ? "is-selected" : ""}" data-pay-method="upi">
-              ${icon("upi")} Pay via UPI
+              ${icon("upi")}<span>Pay via UPI</span>
             </button>
             <button type="button" class="pay-method-btn ${selectedMethod === "cash" ? "is-selected" : ""}" data-pay-method="cash">
-              ${icon("cash")} Pay in Cash
+              ${icon("cash")}<span>Pay in Cash</span>
             </button>
           </div>
         `
         : `
           <div class="pay-method-grid pay-method-grid--single">
             <button type="button" class="pay-method-btn is-selected" data-pay-method="upi">
-              ${icon("upi")} Pay via UPI (UPI Only)
+              ${icon("upi")}<span>Pay via UPI (UPI Only)</span>
             </button>
           </div>
         `;
@@ -2383,7 +2383,7 @@
           ${methodsHtml}
           <div id="join-payment-panel">${renderPaymentPanel()}</div>
 
-          <button type="button" class="btn btn-primary btn-lg btn-block" id="confirm-join-btn">${icon("check")} Confirm & Join · ${formatCurrency(cpp)}</button>
+          <button type="button" class="btn btn-primary btn-lg btn-block" id="confirm-join-btn">${icon("check")}<span>Confirm & Join · ${formatCurrency(cpp)}</span></button>
         </div>
       `);
 
