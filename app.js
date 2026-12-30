@@ -148,6 +148,55 @@
   let loadErrorMessage = "";
   let isLoading = true;
   let isOffline = typeof navigator !== "undefined" ? !navigator.onLine : false;
+  let pendingSharedSessionId = (() => {
+    try {
+      return new URLSearchParams(window.location.search).get("session") || "";
+    } catch (err) {
+      return "";
+    }
+  })();
+
+  function getSessionShareUrl(sessionId) {
+    try {
+      const url = new URL(window.location.href);
+      url.search = "";
+      url.searchParams.set("session", sessionId);
+      return url.toString();
+    } catch (err) {
+      return `${window.location.origin}${window.location.pathname}?session=${encodeURIComponent(sessionId)}`;
+    }
+  }
+
+  function updateUrlForView(view, sessionId) {
+    try {
+      const url = new URL(window.location.href);
+      if (view === "detail" && sessionId) {
+        url.searchParams.set("session", sessionId);
+      } else {
+        url.searchParams.delete("session");
+      }
+      window.history.replaceState({}, "", url.toString());
+    } catch (err) {}
+  }
+
+  function shareSessionLink(sessionId) {
+    const session = getSessionById(sessionId);
+    const url = getSessionShareUrl(sessionId);
+    const shareTitle = session ? `${session.venueName} · Aada Va` : "Aada Va Game Slot";
+    const shareText = session
+      ? `Join our ${((SPORTS[session.sport] || SPORTS.football).label)} game at ${session.venueName} on ${formatDateLabel(session.date)} at ${formatTime12(session.startTime)}.`
+      : "Check out this game slot on Aada Va.";
+    if (navigator.share) {
+      navigator
+        .share({ title: shareTitle, text: shareText, url })
+        .catch((err) => {
+          if (err && err.name === "AbortError") return;
+          copyText(url, "Slot link");
+        });
+    } else {
+      copyText(url, "Slot link");
+    }
+  }
 
   function syncProfileUpiFromHostDraft(d) {
     if (!d) return false;
@@ -236,6 +285,14 @@
         } catch (err) {}
       }
       if (showFeedback) showToast("Synced with WoWSQL database", "success");
+      if (pendingSharedSessionId) {
+        const targetId = pendingSharedSessionId;
+        pendingSharedSessionId = "";
+        ui.activeSessionId = targetId;
+        ui.backTarget = "explore";
+        ui.view = "detail";
+        updateUrlForView("detail", targetId);
+      }
     } catch (err) {
       loadError = true;
       if (err && err.code === "DATA_API_DISABLED") {
@@ -320,9 +377,14 @@
     return session && session.hostId === state.profile.id;
   }
 
+  function getMyParticipant(session) {
+    if (!session || !state.profile.id) return null;
+    return session.participants.find((p) => p.userId === state.profile.id) || null;
+  }
+
   function isJoined(session) {
     if (!session || isHost(session)) return false;
-    return session.participants.some((p) => p.userId === state.profile.id);
+    return Boolean(getMyParticipant(session));
   }
 
   function getHostStats(session) {
@@ -595,6 +657,7 @@
     if (opts.backTarget) {
       ui.backTarget = opts.backTarget;
     }
+    updateUrlForView(view, opts.sessionId || ui.activeSessionId);
     if (view === "manage") {
       ui.manageFilter = "all";
     }
@@ -622,17 +685,34 @@
     const hosting = isHost(session);
     const joined = isJoined(session);
 
+    const hosting = isHost(session);
+    const joined = isJoined(session);
+    const me = joined ? getMyParticipant(session) : null;
+    const needsPayment = Boolean(joined && me && me.paymentStatus !== "paid");
     const statusBadge = hosting
       ? `<span class="badge badge-orange-solid">Hosting</span>`
       : joined
-      ? `<span class="badge badge-green">Joined</span>`
+      ? needsPayment
+        ? `<span class="badge badge-green">Joined</span>`
+        : `<span class="badge badge-green">Joined · Paid</span>`
       : "";
 
     let actionBtn = "";
+    let footerClass = "session-card-footer";
     if (hosting) {
       actionBtn = `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-soft MuiButton-softPrimary btn btn-accent-soft btn-sm" data-action="open-manage" data-id="${session.id}">${muiIconSlot("settings", "start")}<span class="MuiButton-label">Manage</span></button>`;
     } else if (joined) {
-      actionBtn = `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-soft MuiButton-softSuccess btn btn-green-soft btn-sm" data-action="open-detail" data-id="${session.id}">${muiIconSlot("check", "start")}<span class="MuiButton-label">Joined</span></button>`;
+      footerClass = "session-card-footer session-card-footer--stacked";
+      actionBtn = `
+        <div class="action-row-2">
+          ${
+            needsPayment
+              ? `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-contained MuiButton-containedPrimary btn btn-primary btn-sm" data-action="open-pay" data-id="${session.id}">${muiIconSlot("upi", "start")}<span class="MuiButton-label">Pay Now</span></button>`
+              : `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-soft MuiButton-softSuccess btn btn-green-soft btn-sm" data-action="open-pass" data-id="${session.id}">${muiIconSlot("check", "start")}<span class="MuiButton-label">View Pass</span></button>`
+          }
+          <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary btn-sm" data-action="open-detail" data-id="${session.id}">${muiIconSlot("eye", "start")}<span class="MuiButton-label">View Details</span></button>
+        </div>
+      `;
     } else if (spotsLeft === 0) {
       actionBtn = `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary btn-sm" disabled>Full</button>`;
     } else {
@@ -647,8 +727,8 @@
         : `<span class="capacity-spots">${spotsLeft} spots left</span>`;
 
     return `
-      <article class="session-card">
-        <div class="session-card-media" data-action="open-detail" data-id="${session.id}">
+      <article class="session-card session-card--clickable" data-action="open-detail" data-id="${session.id}">
+        <div class="session-card-media">
           <img src="${sport.image}" alt="${escapeHtml(sport.label)} session at ${escapeHtml(session.venueName)}" />
           <div class="session-card-scrim"></div>
           <div class="card-media-top">
@@ -656,11 +736,16 @@
               <span class="badge badge-dark">${icon(sport.id)}<span>${escapeHtml(sport.label)}</span></span>
               ${statusBadge}
             </div>
-            <span class="price-badge">${formatCurrency(cpp)}<span>/player</span></span>
+            <div class="card-media-right">
+              <span class="price-badge">${formatCurrency(cpp)}<span>/player</span></span>
+              <button type="button" class="MuiButtonBase-root MuiIconButton-root card-share-btn" data-action="share-session" data-id="${session.id}" aria-label="Share slot link" title="Share slot link">
+                ${icon("share")}
+              </button>
+            </div>
           </div>
         </div>
         <div class="session-card-body">
-          <h2 class="session-card-title" data-action="open-detail" data-id="${session.id}">${escapeHtml(session.venueName)}</h2>
+          <h2 class="session-card-title">${escapeHtml(session.venueName)}</h2>
           <div class="session-meta-list">
             <div class="session-meta-row tabular">
               ${icon("calendar")}
@@ -668,7 +753,7 @@
             </div>
             <div class="session-meta-row">
               ${icon("pin")}
-              <span>${escapeHtml((session.venueLocation || "").split(",")[0].trim() || "Triplicane, Chennai")}</span>
+              <span>${escapeHtml((session.venueLocation || "").split(",")[0].trim() || "Venue location")}</span>
             </div>
           </div>
 
@@ -682,7 +767,7 @@
             </div>
           </div>
 
-          <div class="session-card-footer">
+          <div class="${footerClass}">
             <div class="host-mini">
               <span class="avatar ${hosting ? "avatar--accent" : ""}">${escapeHtml(getInitials(session.hostName))}</span>
               <div class="host-mini-info">
@@ -855,6 +940,9 @@
     const lifecycle = getSessionLifecycle(session);
     const hosting = isHost(session);
     const joined = isJoined(session);
+    const me = joined ? getMyParticipant(session) : null;
+    const needsPayment = Boolean(joined && me && me.paymentStatus !== "paid");
+    const isPastAdhoc = lifecycle === "completed" || lifecycle === "archived";
     const spotsLeft = Math.max(0, session.capacity - session.participants.length);
     const cls = fullWidth ? "MuiButtonBase-root MuiButton-root MuiButton-sizeLarge MuiButton-fullWidth btn btn-lg btn-block" : "MuiButtonBase-root MuiButton-root MuiButton-sizeLarge btn btn-lg";
 
@@ -864,11 +952,19 @@
     if (lifecycle === "cancelled") {
       return `<button type="button" class="${cls} btn-secondary" disabled>Session Cancelled</button>`;
     }
-    if (lifecycle === "archived" || lifecycle === "completed") {
-      return `<button type="button" class="${cls} btn-secondary" disabled>Session Ended</button>`;
-    }
     if (joined) {
+      if (needsPayment) {
+        return `
+          <div class="detail-cta-row">
+            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeLarge MuiButton-contained MuiButton-containedPrimary btn btn-primary btn-lg" data-action="open-pay" data-id="${session.id}">${muiIconSlot("upi", "start")}<span class="MuiButton-label">Pay Now</span></button>
+            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeLarge MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary btn-lg" data-action="open-pass" data-id="${session.id}">${muiIconSlot("check", "start")}<span class="MuiButton-label">Pass</span></button>
+          </div>
+        `;
+      }
       return `<button type="button" class="${cls} btn-green-soft" data-action="open-pass" data-id="${session.id}">${muiIconSlot("check", "start")}<span class="MuiButton-label">You're In — View Pass</span></button>`;
+    }
+    if (isPastAdhoc) {
+      return `<button type="button" class="${cls} btn-primary" data-action="open-join" data-id="${session.id}">${muiIconSlot("upi", "start")}<span class="MuiButton-label">Join & Pay</span></button>`;
     }
     if (spotsLeft === 0) {
       return `<button type="button" class="${cls} btn-secondary" disabled>Session Full</button>`;
@@ -933,6 +1029,9 @@
         <div class="detail-hero-scrim"></div>
         <button type="button" class="MuiButtonBase-root MuiIconButton-root icon-btn detail-hero-back" data-action="go-back" aria-label="Go back">
           ${icon("back")}
+        </button>
+        <button type="button" class="MuiButtonBase-root MuiIconButton-root icon-btn detail-hero-share" data-action="share-session" data-id="${session.id}" aria-label="Share slot link" title="Share slot link">
+          ${icon("share")}
         </button>
         <div class="detail-hero-content">
           <div class="detail-hero-badges">
@@ -1009,7 +1108,9 @@
           <section class="surface-card detail-card">
             <h2 class="section-heading">Players Roster <span class="count-pill">${count}</span></h2>
             ${
-              spotsLeft === 0 && !hosting && !joined
+              (lifecycle === "completed" || lifecycle === "archived") && !hosting && !joined
+                ? `<div class="notice-banner" style="margin-top:12px;margin-bottom:4px;"><div class="notice-banner-left">${icon("clock")}<span>Played this game without joining here? Tap <strong>Join & Pay</strong> to record your attendance and pay the host.</span></div></div>`
+                : spotsLeft === 0 && !hosting && !joined && lifecycle !== "cancelled"
                 ? `<div class="notice-banner" style="margin-top:12px;margin-bottom:4px;"><div class="notice-banner-left">${icon("alert")}<span>No slots available — this session is full.</span></div><button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary btn-sm" data-nav="explore">Browse</button></div>`
                 : ""
             }
@@ -1735,8 +1836,17 @@
         `;
       }
     } else {
+      const me = getMyParticipant(session);
+      const needsPayment = Boolean(me && me.paymentStatus !== "paid");
       actionRowHtml = `
-        <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-fullWidth MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary btn-sm btn-block" data-action="open-detail" data-id="${session.id}" data-back="my-sessions">${muiIconSlot("eye", "start")}<span class="MuiButton-label">View Details</span></button>
+        <div class="action-row-2">
+          ${
+            needsPayment
+              ? `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-contained MuiButton-containedPrimary btn btn-primary" data-action="open-pay" data-id="${session.id}">${muiIconSlot("upi", "start")}<span class="MuiButton-label">Pay Now</span></button>`
+              : `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-soft MuiButton-softSuccess btn btn-green-soft" data-action="open-pass" data-id="${session.id}">${muiIconSlot("check", "start")}<span class="MuiButton-label">View Pass</span></button>`
+          }
+          <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary" data-action="open-detail" data-id="${session.id}" data-back="my-sessions">${muiIconSlot("eye", "start")}<span class="MuiButton-label">View Details</span></button>
+        </div>
       `;
     }
 
@@ -1747,9 +1857,9 @@
     const stateBadge = isPreviousSection ? getLifecycleBadgeHtml(lifecycle) : lifecycle === "live" ? getLifecycleBadgeHtml("live") : "";
 
     return `
-      <article class="surface-card my-session-card">
+      <article class="surface-card my-session-card my-session-card--clickable" data-action="open-detail" data-id="${session.id}" data-back="my-sessions">
         <div class="my-session-top">
-          <div class="my-session-thumb" data-action="open-detail" data-id="${session.id}" data-back="my-sessions" style="cursor:pointer;">
+          <div class="my-session-thumb">
             <img src="${sport.image}" alt="${escapeHtml(sport.label)}" />
           </div>
           <div class="my-session-info">
@@ -1758,7 +1868,7 @@
               <span class="badge badge-muted">${escapeHtml(sport.label)}</span>
               ${stateBadge}
             </div>
-            <div class="my-session-title" data-action="open-detail" data-id="${session.id}" data-back="my-sessions">${escapeHtml(session.venueName)}</div>
+            <div class="my-session-title">${escapeHtml(session.venueName)}</div>
             <div class="my-session-meta">
               <div class="my-session-meta-row">
                 ${icon("calendar")}
@@ -2414,7 +2524,39 @@
       `);
       return;
     }
-    if (mode === "join" && session.participants.length >= session.capacity && !isJoined(session) && !isHost(session)) {
+    const lifecycle = getSessionLifecycle(session);
+    const isPastAdhoc = lifecycle === "completed" || lifecycle === "archived";
+    const sport = SPORTS[session.sport] || SPORTS.football;
+    const shortAddr = (session.venueLocation || "").split(",").slice(0, 2).join(",").trim();
+    const cpp = getCostPerPlayer(session);
+    const hasUpi = Boolean(session.upiId || session.upiMobile || session.qrDataUrl);
+
+    const slotSummaryHtml = `
+      <div class="join-slot-summary">
+        <div class="join-slot-summary-top">
+          <div style="display:flex;align-items:center;gap:6px;min-width:0;flex:1;">
+            <span class="badge badge-muted">${escapeHtml(sport.label)}</span>
+            ${isPastAdhoc ? `<span class="badge badge-amber">Past Game</span>` : ""}
+            <span class="join-slot-venue">${escapeHtml(session.venueName)}</span>
+          </div>
+          <span class="tabular" style="font-size:13px;font-weight:600;color:var(--accent);flex-shrink:0;">${formatCurrency(cpp)}</span>
+        </div>
+        <div class="join-slot-meta">
+          ${icon("calendar")}
+          <span>${escapeHtml(formatDateLabel(session.date))} · ${escapeHtml(formatTime12(session.startTime))} – ${escapeHtml(formatTime12(session.endTime))}</span>
+        </div>
+        ${
+          shortAddr
+            ? `<div class="join-slot-meta">
+          ${icon("pin")}
+          <span>${escapeHtml(shortAddr)}</span>
+        </div>`
+            : ""
+        }
+      </div>
+    `;
+
+    if (mode === "join" && !isPastAdhoc && session.participants.length >= session.capacity && !isJoined(session) && !isHost(session)) {
       openModal(`
         <div class="bottom-sheet" role="dialog" aria-modal="true">
           <div class="sheet-handle"></div>
@@ -2433,8 +2575,143 @@
       `);
       return;
     }
-    const cpp = getCostPerPlayer(session);
-    const hasUpi = Boolean(session.upiId || session.upiMobile || session.qrDataUrl);
+
+    if (mode === "pay") {
+      const me = getMyParticipant(session);
+      if (!me) {
+        openJoinSheet(sessionId, "join");
+        return;
+      }
+      let payMethod = hasUpi ? "upi" : "cash";
+
+      function renderPayNowPanel() {
+        if (payMethod === "cash") {
+          return `
+            <div class="cash-box" id="paynow-cash-panel">
+              ${icon("cash")}
+              <div>
+                <div class="cash-box-title">Pay ${formatCurrency(cpp)} in Cash</div>
+                <div class="cash-box-desc">Hand cash directly to the host (${escapeHtml(session.hostName)}) at ${escapeHtml(session.venueName)}.</div>
+              </div>
+            </div>
+          `;
+        }
+        const qrHtml = session.qrDataUrl
+          ? `<img src="${session.qrDataUrl}" alt="Host UPI QR code" />`
+          : generateQrSvg(`${session.id}-${session.upiId || session.hostName}`);
+        return `
+          <div class="upi-box" id="paynow-upi-panel">
+            <div class="upi-qr-center">
+              <div class="upi-qr-frame">${qrHtml}</div>
+            </div>
+            ${
+              session.upiId
+                ? `
+              <div class="copy-row">
+                <div class="copy-row-meta">
+                  <div class="copy-row-label">UPI ID</div>
+                  <div class="copy-row-val">${escapeHtml(session.upiId)}</div>
+                </div>
+                <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall copy-btn" data-copy-val="${escapeHtml(session.upiId)}" data-copy-label="UPI ID">${muiIconSlot("copy", "start")}<span class="MuiButton-label">Copy</span></button>
+              </div>
+            `
+                : ""
+            }
+            ${
+              session.upiMobile
+                ? `
+              <div class="copy-row">
+                <div class="copy-row-meta">
+                  <div class="copy-row-label">UPI-linked Mobile</div>
+                  <div class="copy-row-val">${escapeHtml(session.upiMobile)}</div>
+                </div>
+                <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall copy-btn" data-copy-val="${escapeHtml(session.upiMobile)}" data-copy-label="Mobile number">${muiIconSlot("copy", "start")}<span class="MuiButton-label">Copy</span></button>
+              </div>
+            `
+                : ""
+            }
+          </div>
+        `;
+      }
+
+      const payMethodsHtml = session.allowCash
+        ? `
+          <div class="pay-method-grid">
+            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium pay-method-btn ${payMethod === "upi" ? "is-selected" : ""}" data-paynow-method="upi">
+              ${muiIconSlot("upi", "start")}<span class="MuiButton-label">Pay via UPI</span>
+            </button>
+            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium pay-method-btn ${payMethod === "cash" ? "is-selected" : ""}" data-paynow-method="cash">
+              ${muiIconSlot("cash", "start")}<span class="MuiButton-label">Pay in Cash</span>
+            </button>
+          </div>
+        `
+        : "";
+
+      openModal(`
+        <div class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="paynow-sheet-title">
+          <div class="sheet-handle"></div>
+          <div class="sheet-header">
+            <div>
+              <h2 class="sheet-title" id="paynow-sheet-title">Complete Payment</h2>
+              <div class="sheet-subtitle tabular">Status: ${me.paymentStatus === "cash" ? "Cash" : me.method === "later" ? "Pending (Pay Later)" : "Pending"}</div>
+            </div>
+            <button type="button" class="MuiButtonBase-root MuiIconButton-root icon-btn" data-action="close-modal" aria-label="Close" style="width:40px;height:40px;">${icon("close")}</button>
+          </div>
+          ${slotSummaryHtml}
+          ${payMethodsHtml}
+          <div id="paynow-panel">${renderPayNowPanel()}</div>
+          <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeLarge MuiButton-fullWidth MuiButton-contained MuiButton-containedPrimary btn btn-primary btn-lg btn-block" id="confirm-paynow-btn">${muiIconSlot("check", "start")}<span class="MuiButton-label">${payMethod === "upi" ? `I've Paid · ${formatCurrency(cpp)}` : `Confirm Cash · ${formatCurrency(cpp)}`}</span></button>
+        </div>
+      `);
+
+      function bindPayNowCopy() {
+        modalRootEl.querySelectorAll("[data-copy-val]").forEach((cbtn) => {
+          cbtn.addEventListener("click", () => {
+            copyText(cbtn.getAttribute("data-copy-val"), cbtn.getAttribute("data-copy-label"));
+          });
+        });
+      }
+      bindPayNowCopy();
+
+      modalRootEl.querySelectorAll("[data-paynow-method]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          payMethod = btn.getAttribute("data-paynow-method");
+          modalRootEl.querySelectorAll("[data-paynow-method]").forEach((b) => {
+            b.classList.toggle("is-selected", b.getAttribute("data-paynow-method") === payMethod);
+          });
+          document.getElementById("paynow-panel").innerHTML = renderPayNowPanel();
+          const cBtnLabel = document.querySelector("#confirm-paynow-btn .MuiButton-label");
+          if (cBtnLabel) {
+            cBtnLabel.textContent = payMethod === "upi" ? `I've Paid · ${formatCurrency(cpp)}` : `Confirm Cash · ${formatCurrency(cpp)}`;
+          }
+          bindPayNowCopy();
+        });
+      });
+
+      document.getElementById("confirm-paynow-btn").addEventListener("click", () => {
+        const nextStatus = payMethod === "cash" ? "cash" : "paid";
+        const confirmBtn = document.getElementById("confirm-paynow-btn");
+        if (confirmBtn) confirmBtn.disabled = true;
+        DB.updateParticipant(me.id, { method: payMethod, paymentStatus: nextStatus })
+          .then(() => {
+            me.method = payMethod;
+            me.paymentStatus = nextStatus;
+            closeModal();
+            render();
+            showToast(
+              nextStatus === "paid"
+                ? "Marked as Paid — host can verify in Manage"
+                : "Updated to Pay in Cash at venue",
+              "success"
+            );
+          })
+          .catch((err) => {
+            if (confirmBtn) confirmBtn.disabled = false;
+            showToast((err && err.message) || "Failed to update payment", "error");
+          });
+      });
+      return;
+    }
 
     if (mode === "pass") {
       const me = session.participants.find((p) => p.userId === state.profile.id);
@@ -2598,11 +2875,13 @@
           <div class="sheet-handle"></div>
           <div class="sheet-header">
             <div>
-              <h2 class="sheet-title" id="join-sheet-title">Join at ${escapeHtml(session.venueName)}</h2>
-              <div class="sheet-subtitle tabular">${escapeHtml(formatDateLabel(session.date))} · ${formatCurrency(cpp)} per player</div>
+              <h2 class="sheet-title" id="join-sheet-title">${isPastAdhoc ? "Join & Pay (Past Game)" : "Join Game"}</h2>
+              <div class="sheet-subtitle tabular">${isPastAdhoc ? "Record your attendance & settle with the host" : `${escapeHtml(formatDateLabel(session.date))} · ${formatCurrency(cpp)} per player`}</div>
             </div>
             <button type="button" class="MuiButtonBase-root MuiIconButton-root icon-btn" data-action="close-modal" aria-label="Close" style="width:40px;height:40px;">${icon("close")}</button>
           </div>
+
+          ${slotSummaryHtml}
 
           <!-- Name & Mobile (auto-filled from login memory & recorded in roster) -->
           <div class="join-fields-row">
@@ -2679,7 +2958,9 @@
         const formattedMobile = formatPhone(digits);
         const liveSession = getSessionById(session.id);
         if (!liveSession) return;
-        if (liveSession.participants.length >= liveSession.capacity) {
+        const liveLifecycle = getSessionLifecycle(liveSession);
+        const liveIsPastAdhoc = liveLifecycle === "completed" || liveLifecycle === "archived";
+        if (!liveIsPastAdhoc && liveSession.participants.length >= liveSession.capacity) {
           showToast("Sorry, this session just filled up.", "error");
           closeModal();
           render();
@@ -3027,7 +3308,8 @@
       return;
     }
 
-    // 3. Action dispatcher
+    // 3. Action dispatcher — ignore clicks on disabled buttons inside clickable cards
+    if (e.target.closest("button:disabled")) return;
     const actEl = e.target.closest("[data-action]");
     if (!actEl) return;
     const action = actEl.getAttribute("data-action");
@@ -3110,6 +3392,15 @@
 
       case "open-pass":
         openJoinSheet(id, "pass");
+        break;
+
+      case "open-pay":
+        openJoinSheet(id, "pay");
+        break;
+
+      case "share-session":
+        e.stopPropagation();
+        shareSessionLink(id);
         break;
 
       case "pick-sport":
@@ -3762,8 +4053,11 @@
     syncFromDatabase(true);
   });
 
-  /* Initial Boot: require login if no player identity saved, else load live DB */
-  if (!state.profile.mobile || state.profile.signedOut) {
+  /* Initial Boot: allow direct view of shared slot link (?session=<id>) */
+  if (pendingSharedSessionId) {
+    render();
+    syncFromDatabase(false);
+  } else if (!state.profile.mobile || state.profile.signedOut) {
     ui.view = "login";
     isLoading = false;
     render();
