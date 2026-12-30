@@ -648,7 +648,6 @@ img {
   height: 16px;
   display: block;
   flex-shrink: 0;
-  transform: translateY(0.03em);
 }
 
 .btn > span,
@@ -658,10 +657,33 @@ img {
 .dropdown-close-pill > span,
 .pay-method-btn > span,
 .verify-maps-link > span {
-  display: inline-flex;
-  align-items: center;
+  display: block;
   line-height: 1;
-  transform: translateY(-0.04em);
+}
+
+@supports (text-box-trim: trim-both) and (text-box-edge: cap alphabetic) {
+  .btn > span,
+  .badge > span,
+  .filter-chip > span:not(.chip-count),
+  .copy-btn > span,
+  .dropdown-close-pill > span,
+  .pay-method-btn > span,
+  .verify-maps-link > span {
+    text-box-trim: trim-both;
+    text-box-edge: cap alphabetic;
+  }
+}
+
+@supports not ((text-box-trim: trim-both) and (text-box-edge: cap alphabetic)) {
+  .btn > span,
+  .badge > span,
+  .filter-chip > span:not(.chip-count),
+  .copy-btn > span,
+  .dropdown-close-pill > span,
+  .pay-method-btn > span,
+  .verify-maps-link > span {
+    transform: translateY(0.06em);
+  }
 }
 
 .btn:active:not(:disabled) {
@@ -792,7 +814,6 @@ img {
   height: 13px;
   display: block;
   flex-shrink: 0;
-  transform: translateY(0.03em);
 }
 
 .badge-dark {
@@ -1047,7 +1068,6 @@ img {
   height: 14px;
   display: block;
   flex-shrink: 0;
-  transform: translateY(0.03em);
 }
 
 .filter-chip .chip-count {
@@ -2899,7 +2919,6 @@ img {
   height: 14px;
   display: block;
   flex-shrink: 0;
-  transform: translateY(0.03em);
 }
 
 /* Previous Sessions Accordion */
@@ -3503,7 +3522,6 @@ img {
   height: 17px;
   display: block;
   flex-shrink: 0;
-  transform: translateY(0.03em);
 }
 
 .pay-method-btn.is-selected {
@@ -3639,7 +3657,6 @@ img {
   height: 13px;
   display: block;
   flex-shrink: 0;
-  transform: translateY(0.03em);
 }
 
 .join-success-view {
