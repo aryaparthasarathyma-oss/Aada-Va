@@ -5037,6 +5037,20 @@ img {
   /* ========================================================================
      State Persistence (profile/login memory only; sessions live in WoWSQL)
      ======================================================================== */
+  const LEGACY_DEMO_UPI_IDS = new Set(["karthik.triplicane@okaxis"]);
+  const LEGACY_DEMO_MOBILES = new Set(["9840144512"]);
+
+  function sanitizeLegacyProfileDefaults(profile) {
+    if (!profile) return profile;
+    if (LEGACY_DEMO_UPI_IDS.has(String(profile.upiId || "").trim().toLowerCase())) {
+      profile.upiId = "";
+    }
+    if (LEGACY_DEMO_MOBILES.has(normalizeDigits(profile.upiMobile))) {
+      profile.upiMobile = "";
+    }
+    return profile;
+  }
+
   function loadState() {
     let profile = getEmptyProfile();
     try {
@@ -5044,7 +5058,7 @@ img {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.profile) {
-          profile = { ...getEmptyProfile(), ...parsed.profile };
+          profile = sanitizeLegacyProfileDefaults({ ...getEmptyProfile(), ...parsed.profile });
         }
       }
     } catch (err) {}
@@ -5113,9 +5127,16 @@ img {
         try {
           const remoteProf = await DB.fetchProfileByMobile(state.profile.mobile);
           if (remoteProf) {
+            const rawRemoteUpi = remoteProf.upiId;
+            const rawRemoteMob = remoteProf.upiMobile;
+            sanitizeLegacyProfileDefaults(remoteProf);
+            const hadLegacyDemo = Boolean(
+              (rawRemoteUpi && !remoteProf.upiId) ||
+              (rawRemoteMob && !remoteProf.upiMobile)
+            );
             const mergedUpiId = remoteProf.upiId || state.profile.upiId || "";
             const mergedUpiMobile = remoteProf.upiMobile || state.profile.upiMobile || "";
-            state.profile = {
+            state.profile = sanitizeLegacyProfileDefaults({
               ...state.profile,
               ...remoteProf,
               name: state.profile.name || remoteProf.name,
@@ -5123,8 +5144,8 @@ img {
               upiMobile: mergedUpiMobile,
               qrDataUrl: state.profile.qrDataUrl || "",
               signedOut: false,
-            };
-            if ((mergedUpiId && !remoteProf.upiId) || (mergedUpiMobile && !remoteProf.upiMobile)) {
+            });
+            if (hadLegacyDemo || (mergedUpiId && !remoteProf.upiId) || (mergedUpiMobile && !remoteProf.upiMobile)) {
               DB.upsertProfile(state.profile).catch(() => {});
             }
           } else {
@@ -6377,7 +6398,7 @@ img {
 
             <div class="form-group">
               <label for="host-venue-name" class="form-label">Venue Name<span class="required-star">*</span></label>
-              <input type="text" id="host-venue-name" class="form-input ${errs.venueName ? "is-invalid" : ""}" placeholder="e.g., Marina Turf Arena" value="${escapeHtml(d.venueName)}" />
+              <input type="text" id="host-venue-name" class="form-input ${errs.venueName ? "is-invalid" : ""}" placeholder="Please enter venue name here" value="${escapeHtml(d.venueName)}" />
               <div class="form-error ${errs.venueName ? "is-visible" : ""}" id="err-venueName">${escapeHtml(errs.venueName || "")}</div>
             </div>
 
@@ -6388,7 +6409,7 @@ img {
                   type="text"
                   id="host-venue-location"
                   class="form-input ${errs.venueLocation ? "is-invalid" : ""}"
-                  placeholder="Type any place, street, or turf in Chennai..."
+                  placeholder="Search place, street, or turf..."
                   value="${escapeHtml(d.venueLocation)}"
                   autocomplete="off"
                 />
@@ -6494,7 +6515,7 @@ img {
             <div class="form-row-2" style="margin-bottom:12px;">
               <div class="form-group" style="margin-bottom:0">
                 <label for="host-total-cost" class="form-label">Total Session Cost (₹)<span class="required-star">*</span></label>
-                <input type="number" id="host-total-cost" class="form-input tabular ${errs.totalCost ? "is-invalid" : ""}" min="1" step="10" inputmode="numeric" placeholder="1800" value="${escapeHtml(d.totalCost)}" />
+                <input type="number" id="host-total-cost" class="form-input tabular ${errs.totalCost ? "is-invalid" : ""}" min="1" step="10" inputmode="numeric" placeholder="Enter total cost" value="${escapeHtml(d.totalCost)}" />
                 <div class="form-error ${errs.totalCost ? "is-visible" : ""}" id="err-totalCost">${escapeHtml(errs.totalCost || "")}</div>
               </div>
               <div class="form-group" style="margin-bottom:0">
@@ -6538,12 +6559,12 @@ img {
 
             <div class="form-group">
               <label for="host-upi-id" class="form-label">UPI ID</label>
-              <input type="text" id="host-upi-id" class="form-input ${errs.payment ? "is-invalid" : ""}" placeholder="e.g., name@okaxis" value="${escapeHtml(d.upiId)}" />
+              <input type="text" id="host-upi-id" class="form-input ${errs.payment ? "is-invalid" : ""}" placeholder="Please enter UPI ID here" value="${escapeHtml(d.upiId)}" />
             </div>
 
             <div class="form-group">
               <label for="host-upi-mobile" class="form-label">UPI-linked Mobile Number</label>
-              <input type="tel" id="host-upi-mobile" class="form-input tabular ${errs.payment ? "is-invalid" : ""}" placeholder="e.g., 98401 44512" value="${escapeHtml(d.upiMobile)}" />
+              <input type="tel" id="host-upi-mobile" class="form-input tabular ${errs.payment ? "is-invalid" : ""}" placeholder="Please enter UPI-linked mobile number" value="${escapeHtml(d.upiMobile)}" />
             </div>
 
             <div class="form-group">
@@ -7176,13 +7197,13 @@ img {
           <form id="login-form" novalidate style="display:flex;flex-direction:column;gap:12px;">
             <div class="form-group" style="margin-bottom:0">
               <label for="login-name" class="form-label">Full Name<span class="required-star">*</span></label>
-              <input type="text" id="login-name" class="form-input" placeholder="e.g., Arjun Kumar" value="${escapeHtml(defaultName)}" autocomplete="name" />
+              <input type="text" id="login-name" class="form-input" placeholder="Please enter your full name" value="${escapeHtml(defaultName)}" autocomplete="name" />
               <div class="form-error" id="err-login-name">Please enter your name.</div>
             </div>
 
             <div class="form-group" style="margin-bottom:0">
               <label for="login-mobile" class="form-label">Mobile Number<span class="required-star">*</span></label>
-              <input type="tel" id="login-mobile" class="form-input tabular" inputmode="numeric" maxlength="14" placeholder="e.g., 98401 44512" value="${escapeHtml(defaultMobile)}" autocomplete="tel" />
+              <input type="tel" id="login-mobile" class="form-input tabular" inputmode="numeric" maxlength="14" placeholder="Please enter 10-digit mobile number" value="${escapeHtml(defaultMobile)}" autocomplete="tel" />
               <div class="form-error" id="err-login-mobile">Enter a valid 10-digit mobile number.</div>
             </div>
 
@@ -7523,12 +7544,12 @@ img {
           <div class="join-fields-row">
             <div class="form-group" style="margin-bottom:0">
               <label for="join-player-name" class="form-label">Name<span class="required-star">*</span></label>
-              <input type="text" id="join-player-name" class="form-input" placeholder="Your name" value="${escapeHtml(playerName)}" autocomplete="name" />
+              <input type="text" id="join-player-name" class="form-input" placeholder="Please enter your name" value="${escapeHtml(playerName)}" autocomplete="name" />
               <div class="form-error" id="join-name-err">Enter your name.</div>
             </div>
             <div class="form-group" style="margin-bottom:0">
               <label for="join-player-mobile" class="form-label">Mobile<span class="required-star">*</span></label>
-              <input type="tel" id="join-player-mobile" class="form-input tabular" inputmode="numeric" maxlength="14" placeholder="98401 44512" value="${escapeHtml(playerMobile)}" autocomplete="tel" />
+              <input type="tel" id="join-player-mobile" class="form-input tabular" inputmode="numeric" maxlength="14" placeholder="Please enter 10-digit mobile number" value="${escapeHtml(playerMobile)}" autocomplete="tel" />
               <div class="form-error" id="join-mobile-err">10 digits required.</div>
             </div>
           </div>
@@ -7762,23 +7783,23 @@ img {
         <form id="edit-profile-form">
           <div class="form-group">
             <label for="prof-name" class="form-label">Name<span class="required-star">*</span></label>
-            <input type="text" id="prof-name" class="form-input" value="${escapeHtml(p.name)}" required />
+            <input type="text" id="prof-name" class="form-input" placeholder="Please enter your name" value="${escapeHtml(p.name)}" required />
           </div>
           <div class="form-group">
             <label for="prof-mobile" class="form-label">Mobile Number<span class="required-star">*</span></label>
-            <input type="tel" id="prof-mobile" class="form-input tabular" inputmode="numeric" maxlength="14" placeholder="98401 44512" value="${escapeHtml(p.mobile || "")}" required />
+            <input type="tel" id="prof-mobile" class="form-input tabular" inputmode="numeric" maxlength="14" placeholder="Please enter 10-digit mobile number" value="${escapeHtml(p.mobile || "")}" required />
           </div>
           <div class="form-group">
             <label for="prof-neighborhood" class="form-label">Neighborhood</label>
-            <input type="text" id="prof-neighborhood" class="form-input" value="${escapeHtml(p.neighborhood)}" />
+            <input type="text" id="prof-neighborhood" class="form-input" placeholder="Please enter your neighborhood" value="${escapeHtml(p.neighborhood)}" />
           </div>
           <div class="form-group">
             <label for="prof-upi" class="form-label">Default UPI ID</label>
-            <input type="text" id="prof-upi" class="form-input" placeholder="e.g., name@okaxis" value="${escapeHtml(p.upiId)}" />
+            <input type="text" id="prof-upi" class="form-input" placeholder="Please enter UPI ID here" value="${escapeHtml(p.upiId)}" />
           </div>
           <div class="form-group">
             <label for="prof-upi-mobile" class="form-label">Default UPI-linked Mobile</label>
-            <input type="tel" id="prof-upi-mobile" class="form-input tabular" placeholder="e.g., 98401 44512" value="${escapeHtml(p.upiMobile)}" />
+            <input type="tel" id="prof-upi-mobile" class="form-input tabular" placeholder="Please enter UPI-linked mobile number" value="${escapeHtml(p.upiMobile)}" />
           </div>
           <div class="form-group">
             <div class="form-label">Default UPI QR Code</div>
