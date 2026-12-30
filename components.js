@@ -159,7 +159,18 @@
   function icon(name) {
     const svg = ICONS[name] || "";
     if (!svg) return "";
-    return svg.replace("<svg ", '<svg width="18" height="18" aria-hidden="true" ');
+    return svg.replace(
+      "<svg ",
+      '<svg class="MuiSvgIcon-root" focusable="false" width="18" height="18" aria-hidden="true" '
+    );
+  }
+
+  /**
+   * MUI Button icon slot wrapper (<span class="MuiButton-icon MuiButton-startIcon">).
+   */
+  function muiIconSlot(name, position = "start") {
+    const posCls = position === "end" ? "MuiButton-endIcon" : "MuiButton-startIcon";
+    return `<span class="MuiButton-icon ${posCls}">${icon(name)}</span>`;
   }
 
   /* ========================================================================
@@ -409,6 +420,7 @@
     buildMapsUrl,
     crestSvg,
     icon,
+    muiIconSlot,
     triplicaneMapSvg,
     generateQrSvg,
   };
