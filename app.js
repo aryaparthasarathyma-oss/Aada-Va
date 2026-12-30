@@ -397,14 +397,24 @@
       else if (p.paymentStatus === "cash") cashCount++;
       else pendingCount++;
     });
+    const totalCost = Math.max(0, Number(session.totalCost) || 0);
+    const collected = paidCount * cpp;
+    const outstanding = (pendingCount + cashCount) * cpp;
+    const slotRemaining = Math.max(0, totalCost - collected);
+    const openSpots = Math.max(0, (Number(session.capacity) || 0) - session.participants.length);
+    const slotPct = totalCost > 0 ? Math.min(100, Math.round((collected / totalCost) * 100)) : 0;
     return {
       cpp,
       paidCount,
       pendingCount,
       cashCount,
       totalPlayers: session.participants.length,
-      collected: paidCount * cpp,
-      outstanding: (pendingCount + cashCount) * cpp,
+      totalCost,
+      collected,
+      outstanding,
+      slotRemaining,
+      openSpots,
+      slotPct,
       expectedTotal: session.participants.length * cpp,
     };
   }
@@ -2102,6 +2112,18 @@
                 <div class="stat-tile-value stat-tile-value--amber">${formatCurrency(stats.outstanding)}</div>
                 <div class="stat-tile-sub">${stats.pendingCount + stats.cashCount} awaiting</div>
               </div>
+            </div>
+
+            <div class="stat-tile" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+              <div style="min-width:0;">
+                <div class="stat-tile-label" style="margin-bottom:2px;">Left for Slot Total</div>
+                <div class="stat-tile-sub">${
+                  stats.slotRemaining === 0
+                    ? `Slot total of ${formatCurrency(stats.totalCost)} reached`
+                    : `of ${formatCurrency(stats.totalCost)} total · ${stats.openSpots} open spot${stats.openSpots === 1 ? "" : "s"} · ${stats.slotPct}% collected`
+                }</div>
+              </div>
+              <div class="stat-tile-value ${stats.slotRemaining === 0 ? "stat-tile-value--green" : "stat-tile-value--accent"}" style="flex-shrink:0;">${formatCurrency(stats.slotRemaining)}</div>
             </div>
 
             <div>
