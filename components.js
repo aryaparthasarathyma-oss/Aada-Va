@@ -102,7 +102,7 @@
   }
 
   function buildMapsUrl(query) {
-    return "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(query || "Triplicane Chennai");
+    return "https://www.openstreetmap.org/search?query=" + encodeURIComponent(query || "Triplicane Chennai");
   }
 
   /* ========================================================================
