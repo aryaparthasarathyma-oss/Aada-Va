@@ -1387,7 +1387,7 @@
             </div>
 
             <div class="form-group">
-              <label for="host-venue-location" class="form-label">Venue Location (OpenStreetMap)<span class="required-star">*</span></label>
+              <label for="host-venue-location" class="form-label">Venue Location<span class="required-star">*</span></label>
               <div class="venue-combo" id="venue-combo">
                 <input
                   type="text"
