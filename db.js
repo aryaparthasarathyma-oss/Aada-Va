@@ -1,27 +1,14 @@
 /* ==========================================================================
-   Aada Va — WoWSQL (PostgREST) Live Database Client
-   Uses ONLY the public Anon key (never commit or expose a Service Key!).
+   Aada Va — WoWSQL Client (calls secure same-origin /api/db proxy)
+   Zero API keys live in browser code or GitHub.
    ========================================================================== */
 
 (function () {
   "use strict";
 
-  const WOWSQL_URL = "https://triplicane-club-36a337bb.wowsqlconnect.com";
-  const WOWSQL_ANON_KEY = "wowsql_anon_WUG-K3vL9qABBXbzd0RYifRYdLj24r74GjJX919tws4";
-
-  function getHeaders(extra) {
-    return Object.assign(
-      {
-        apikey: WOWSQL_ANON_KEY,
-        Authorization: "Bearer " + WOWSQL_ANON_KEY,
-        "Content-Type": "application/json",
-      },
-      extra || {}
-    );
-  }
-
-  async function request(path, options) {
-    const url = WOWSQL_URL + "/rest/v1/" + path;
+  async function request(table, queryString, options) {
+    const sep = queryString ? "&" + queryString : "";
+    const url = "/api/db?table=" + encodeURIComponent(table) + sep;
     const res = await fetch(url, options);
     const text = await res.text();
     let json = null;
@@ -39,6 +26,10 @@
       throw error;
     }
     return json;
+  }
+
+  function getHeaders(extra) {
+    return Object.assign({ "Content-Type": "application/json" }, extra || {});
   }
 
   /* Row mappers: Postgres snake_case <-> App camelCase */
@@ -152,11 +143,11 @@
   /* Public API */
   async function fetchSessions() {
     const [sessionRows, participantRows] = await Promise.all([
-      request("sessions?select=*&order=date.asc,start_time.asc", {
+      request("sessions", "select=*&order=date.asc,start_time.asc", {
         method: "GET",
         headers: getHeaders(),
       }),
-      request("participants?select=*&order=joined_at.asc", {
+      request("participants", "select=*&order=joined_at.asc", {
         method: "GET",
         headers: getHeaders(),
       }),
@@ -175,13 +166,13 @@
   }
 
   async function createSession(session) {
-    await request("sessions", {
+    await request("sessions", "", {
       method: "POST",
       headers: getHeaders({ Prefer: "return=representation" }),
       body: JSON.stringify(toSessionDbPayload(session)),
     });
     if (session.participants && session.participants.length > 0) {
-      await request("participants", {
+      await request("participants", "", {
         method: "POST",
         headers: getHeaders({ Prefer: "return=representation" }),
         body: JSON.stringify(
@@ -193,7 +184,7 @@
   }
 
   async function updateSession(session) {
-    await request("sessions?id=eq." + encodeURIComponent(session.id), {
+    await request("sessions", "id=eq." + encodeURIComponent(session.id), {
       method: "PATCH",
       headers: getHeaders({ Prefer: "return=representation" }),
       body: JSON.stringify(toSessionDbPayload(session)),
@@ -202,7 +193,7 @@
   }
 
   async function updateSessionStatus(sessionId, status) {
-    await request("sessions?id=eq." + encodeURIComponent(sessionId), {
+    await request("sessions", "id=eq." + encodeURIComponent(sessionId), {
       method: "PATCH",
       headers: getHeaders({ Prefer: "return=representation" }),
       body: JSON.stringify({ status, updated_at: new Date().toISOString() }),
@@ -210,7 +201,7 @@
   }
 
   async function addParticipant(sessionId, participant) {
-    await request("participants", {
+    await request("participants", "", {
       method: "POST",
       headers: getHeaders({ Prefer: "return=representation" }),
       body: JSON.stringify(toParticipantDbPayload(sessionId, participant)),
@@ -224,7 +215,7 @@
     if (patch.mobile !== undefined) dbPatch.mobile = patch.mobile;
     if (patch.paymentStatus !== undefined) dbPatch.payment_status = patch.paymentStatus;
     if (patch.method !== undefined) dbPatch.method = patch.method;
-    await request("participants?id=eq." + encodeURIComponent(participantId), {
+    await request("participants", "id=eq." + encodeURIComponent(participantId), {
       method: "PATCH",
       headers: getHeaders({ Prefer: "return=representation" }),
       body: JSON.stringify(dbPatch),
@@ -233,7 +224,8 @@
 
   async function fetchProfileByMobile(mobile) {
     const rows = await request(
-      "profiles?mobile=eq." + encodeURIComponent(mobile) + "&select=*&limit=1",
+      "profiles",
+      "mobile=eq." + encodeURIComponent(mobile) + "&select=*&limit=1",
       {
         method: "GET",
         headers: getHeaders(),
@@ -245,7 +237,7 @@
 
   async function upsertProfile(profile) {
     if (!profile || !profile.id || !profile.mobile) return profile;
-    await request("profiles?on_conflict=id", {
+    await request("profiles", "on_conflict=id", {
       method: "POST",
       headers: getHeaders({ Prefer: "resolution=merge-duplicates,return=representation" }),
       body: JSON.stringify(toProfileDbPayload(profile)),
@@ -254,7 +246,6 @@
   }
 
   window.AADA_DB = {
-    WOWSQL_URL,
     fetchSessions,
     createSession,
     updateSession,
