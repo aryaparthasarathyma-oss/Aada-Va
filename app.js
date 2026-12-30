@@ -684,9 +684,6 @@
     const pct = Math.min(100, Math.round((count / Math.max(1, cap)) * 100));
     const hosting = isHost(session);
     const joined = isJoined(session);
-
-    const hosting = isHost(session);
-    const joined = isJoined(session);
     const me = joined ? getMyParticipant(session) : null;
     const needsPayment = Boolean(joined && me && me.paymentStatus !== "paid");
     const statusBadge = hosting
