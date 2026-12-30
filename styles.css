@@ -1295,6 +1295,11 @@ img {
 }
 
 .card-share-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  line-height: 0;
   width: 32px;
   height: 32px;
   border-radius: var(--radius-pill);
@@ -1302,6 +1307,7 @@ img {
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.22);
   backdrop-filter: blur(8px);
+  flex-shrink: 0;
 }
 
 .card-share-btn:hover {
@@ -1309,8 +1315,9 @@ img {
 }
 
 .card-share-btn svg {
-  width: 15px;
-  height: 15px;
+  display: block;
+  width: 16px;
+  height: 16px;
 }
 
 .session-card-footer--stacked {
