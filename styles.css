@@ -3695,6 +3695,77 @@ img {
   color: var(--accent);
 }
 
+.pay-method-later-wrap {
+  margin-top: -4px;
+  margin-bottom: 12px;
+}
+
+.pay-method-btn--later {
+  width: 100%;
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  justify-content: center;
+}
+
+.pay-method-btn--later:hover {
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+}
+
+.pay-method-btn--later .MuiButton-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.pay-method-btn--later .later-hint {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.pay-method-btn--later.is-selected {
+  background: var(--amber-soft);
+  border-style: solid;
+  border-color: var(--amber-border);
+  color: var(--text-primary);
+}
+
+.pay-method-btn--later.is-selected svg {
+  color: var(--amber);
+}
+
+.later-box {
+  padding: 13px;
+  border-radius: 14px;
+  background: var(--amber-soft);
+  border: 1px solid var(--amber-border);
+  margin-bottom: 12px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.later-box svg {
+  width: 20px;
+  height: 20px;
+  color: var(--amber);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.later-box-desc {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
 .cash-box {
   padding: 13px;
   border-radius: 14px;
