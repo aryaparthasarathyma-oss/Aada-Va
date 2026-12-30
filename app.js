@@ -1,21 +1,21 @@
 /* ==========================================================================
-   Aada Va — Interactive Client-Side Application
-   100% localStorage persisted, zero backend, zero external dependencies
+   Aada Va — Live Client Application backed by WoWSQL (PostgreSQL REST API)
+   Zero fake sample data. Only login/theme preferences stored in localStorage.
    ========================================================================== */
 
 (function () {
   "use strict";
 
   const {
-    CURRENT_USER_ID,
     SPORTS,
     SPORT_ORDER,
     TRIPLICANE_VENUES,
     toIsoDate,
     addDays,
-    getDefaultProfile,
-    buildSeedSessions,
+    getEmptyProfile,
   } = window.TFC_DATA;
+
+  const DB = window.AADA_DB;
 
   const {
     escapeHtml,
@@ -74,8 +74,7 @@
 
   function getUserIdForMobile(mobile) {
     const d = normalizeDigits(mobile);
-    if (d === "9840144512") return CURRENT_USER_ID;
-    return d ? "player-" + d : CURRENT_USER_ID;
+    return d ? "player-" + d : "";
   }
 
   function loadTheme() {
@@ -101,42 +100,74 @@
   let currentTheme = applyTheme(loadTheme());
 
   /* ========================================================================
-     State Persistence
+     State Persistence (profile/login memory only; sessions live in WoWSQL)
      ======================================================================== */
   function loadState() {
+    let profile = getEmptyProfile();
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && Array.isArray(parsed.sessions) && parsed.profile) {
-          return {
-            profile: { ...getDefaultProfile(), ...parsed.profile },
-            sessions: parsed.sessions,
-          };
+        if (parsed && parsed.profile) {
+          profile = { ...getEmptyProfile(), ...parsed.profile };
         }
       }
-    } catch (err) {
-      // Ignore storage read errors and fall back to seed data
-    }
-    const initial = {
-      profile: getDefaultProfile(),
-      sessions: buildSeedSessions(),
+    } catch (err) {}
+    return {
+      profile,
+      sessions: [], // ALWAYS loaded live from WoWSQL (zero fake data)
     };
-    saveState(initial);
-    return initial;
   }
 
   function saveState(nextState) {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
-    } catch (err) {
-      // Ignore quota errors gracefully
-    }
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({ profile: nextState.profile })
+      );
+    } catch (err) {}
   }
 
   let state = loadState();
   let loadError = false;
+  let loadErrorMessage = "";
+  let isLoading = true;
   let isOffline = typeof navigator !== "undefined" ? !navigator.onLine : false;
+
+  async function syncFromDatabase(showFeedback = false) {
+    isOffline = typeof navigator !== "undefined" ? !navigator.onLine : false;
+    isLoading = true;
+    loadError = false;
+    loadErrorMessage = "";
+    render();
+    try {
+      const rows = await DB.fetchSessions();
+      state.sessions = rows;
+      loadError = false;
+      loadErrorMessage = "";
+      if (state.profile.mobile && !state.profile.signedOut) {
+        try {
+          const remoteProf = await DB.fetchProfileByMobile(state.profile.mobile);
+          if (remoteProf) {
+            state.profile = { ...state.profile, ...remoteProf, signedOut: false };
+            saveState(state);
+          }
+        } catch (err) {}
+      }
+      if (showFeedback) showToast("Synced with WoWSQL database", "success");
+    } catch (err) {
+      loadError = true;
+      if (err && err.code === "DATA_API_DISABLED") {
+        loadErrorMessage = "WoWSQL Data API is disabled. Open WoWSQL Studio → Project Settings → API → Enable Data API for profiles, sessions, and participants.";
+      } else {
+        loadErrorMessage = (err && err.message) || "Couldn't reach the database. Check your connection and retry.";
+      }
+      if (showFeedback) showToast(loadErrorMessage, "error");
+    } finally {
+      isLoading = false;
+      render();
+    }
+  }
 
   function renderEmptyState({ iconName = "search", tone = "", title, desc, actionsHtml = "", compact = false }) {
     const iconToneCls = tone ? `empty-state-icon--${tone}` : "";
@@ -637,15 +668,21 @@
       `
       : "";
 
-    const gridHtml = loadError
+    const gridHtml = isLoading
+      ? renderEmptyState({
+          iconName: "clock",
+          tone: "muted",
+          title: "Loading games…",
+          desc: "Fetching live sessions from WoWSQL.",
+        })
+      : loadError
       ? renderEmptyState({
           iconName: "alert",
           tone: "danger",
           title: "Couldn't load games",
-          desc: "Something went wrong while reading saved sessions on this device. Retry or restore sample data.",
+          desc: loadErrorMessage || "Unable to reach the WoWSQL database. Check your connection and retry.",
           actionsHtml: `
-            <button type="button" class="btn btn-secondary" data-action="retry-load">${icon("reset")}<span>Retry</span></button>
-            <button type="button" class="btn btn-primary" data-action="confirm-reset-data">Restore Sample Data</button>
+            <button type="button" class="btn btn-primary" data-action="retry-load">${icon("reset")}<span>Retry</span></button>
           `,
         })
       : upcoming.length === 0
@@ -653,10 +690,9 @@
           iconName: "calendar",
           tone: "muted",
           title: "No games scheduled",
-          desc: "There are no upcoming sessions in Triplicane right now. Host a game or restore sample matches.",
+          desc: "Be the first to host a live game in Triplicane.",
           actionsHtml: `
             <button type="button" class="btn btn-primary" data-nav="host">Host a Session</button>
-            <button type="button" class="btn btn-secondary" data-action="confirm-reset-data">Restore Samples</button>
           `,
         })
       : filtered.length > 0
@@ -1982,12 +2018,12 @@
             </label>
           </div>
 
-          <button type="button" class="settings-row" data-action="confirm-reset-data">
+          <button type="button" class="settings-row" data-action="retry-load">
             <div class="settings-row-left">
               <span class="settings-icon">${icon("reset")}</span>
               <div>
-                <div class="settings-title">Reset Sample Data</div>
-                <div class="settings-desc">Restore original Triplicane sessions</div>
+                <div class="settings-title">Refresh Database</div>
+                <div class="settings-desc">Sync latest games from WoWSQL</div>
               </div>
             </div>
             <span style="color:var(--text-muted);width:18px;height:18px;display:inline-flex;">${icon("chevronRight")}</span>
@@ -2074,7 +2110,6 @@
             </div>
 
             <button type="submit" class="btn btn-primary btn-lg btn-block">${icon("join")}<span>Continue to Aada Va</span></button>
-            <button type="button" class="login-demo-link" data-action="quick-demo-login">Quick demo: Karthik Rajan · 98401 44512</button>
           </form>
         </div>
       </div>
@@ -2448,54 +2483,73 @@
           return;
         }
 
-        // Persist player identity into login memory
         const joinUserId = getUserIdForMobile(digits);
         state.profile.id = joinUserId;
         state.profile.name = cleanName;
         state.profile.mobile = formattedMobile;
         state.profile.signedOut = false;
         saveRememberedLogin(cleanName, formattedMobile, state.profile.rememberMe !== false);
+        saveState(state);
 
         const already = liveSession.participants.find(
           (p) => p.userId === joinUserId || (p.mobile && normalizeDigits(p.mobile) === digits)
         );
-        if (!already) {
-          liveSession.participants.push({
-            id: "p-" + Date.now(),
-            name: cleanName,
-            mobile: formattedMobile,
-            userId: joinUserId,
-            paymentStatus: selectedMethod === "cash" ? "cash" : "pending",
-            method: selectedMethod,
-          });
-        } else {
-          already.name = cleanName;
-          already.mobile = formattedMobile;
-        }
-        saveState(state);
+        const confirmBtn = document.getElementById("confirm-join-btn");
+        if (confirmBtn) confirmBtn.disabled = true;
 
-        render();
-        showToast("You're on the roster!", "success");
+        (async () => {
+          try {
+            await DB.upsertProfile(state.profile);
+            if (!already) {
+              const newParticipant = {
+                id: "p-" + Date.now(),
+                name: cleanName,
+                mobile: formattedMobile,
+                userId: joinUserId,
+                paymentStatus: selectedMethod === "cash" ? "cash" : "pending",
+                method: selectedMethod,
+                isHost: false,
+              };
+              await DB.addParticipant(liveSession.id, newParticipant);
+              liveSession.participants.push(newParticipant);
+            } else {
+              await DB.updateParticipant(already.id, {
+                name: cleanName,
+                mobile: formattedMobile,
+              });
+              already.name = cleanName;
+              already.mobile = formattedMobile;
+            }
+            render();
+            showToast("You're on the roster!", "success");
 
-        // Confirmation view inside bottom sheet
-        openModal(`
-          <div class="bottom-sheet" role="dialog" aria-modal="true">
-            <div class="sheet-handle"></div>
-            <div class="join-success-view">
-              <div class="dialog-icon dialog-icon--success">${icon("check")}</div>
-              <h2 class="dialog-title">You're on the roster!</h2>
-              <p class="dialog-body">See you at <strong>${escapeHtml(liveSession.venueName)}</strong> on ${escapeHtml(formatDateLabel(liveSession.date))} at ${escapeHtml(formatTime12(liveSession.startTime))}. Payment status: <strong>${selectedMethod === "cash" ? "Cash" : "Pending"}</strong>.</p>
-              <div class="dialog-actions-row">
-                <button type="button" class="btn btn-secondary" id="joined-mysess-btn">My Sessions</button>
-                <button type="button" class="btn btn-primary" data-action="close-modal">Done</button>
+            openModal(`
+              <div class="bottom-sheet" role="dialog" aria-modal="true">
+                <div class="sheet-handle"></div>
+                <div class="join-success-view">
+                  <div class="dialog-icon dialog-icon--success">${icon("check")}</div>
+                  <h2 class="dialog-title">You're on the roster!</h2>
+                  <p class="dialog-body">See you at <strong>${escapeHtml(liveSession.venueName)}</strong> on ${escapeHtml(formatDateLabel(liveSession.date))} at ${escapeHtml(formatTime12(liveSession.startTime))}. Payment status: <strong>${selectedMethod === "cash" ? "Cash" : "Pending"}</strong>.</p>
+                  <div class="dialog-actions-row">
+                    <button type="button" class="btn btn-secondary" id="joined-mysess-btn">My Sessions</button>
+                    <button type="button" class="btn btn-primary" data-action="close-modal">Done</button>
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-        `);
-        document.getElementById("joined-mysess-btn").addEventListener("click", () => {
-          closeModal();
-          navigateTo("my-sessions");
-        });
+            `);
+            const mySessBtn = document.getElementById("joined-mysess-btn");
+            if (mySessBtn) {
+              mySessBtn.addEventListener("click", () => {
+                closeModal();
+                navigateTo("my-sessions");
+              });
+            }
+          } catch (err) {
+            if (confirmBtn) confirmBtn.disabled = false;
+            showToast((err && err.code === "DATA_API_DISABLED") ? "Enable Data API in WoWSQL settings" : ((err && err.message) || "Failed to join game"), "error");
+          }
+        })();
+        return;
       });
     }
 
@@ -2571,6 +2625,9 @@
         }
       });
       saveState(state);
+      DB.upsertProfile(state.profile).catch((err) => {
+        showToast((err && err.message) || "Could not sync profile to WoWSQL", "error");
+      });
       closeModal();
       render();
       showToast("Profile updated", "success");
@@ -2589,10 +2646,16 @@
       body: `<strong>${escapeHtml(session.title)}</strong> will be marked as Cancelled and moved to Previous Sessions.`,
       confirmLabel: "Cancel Session",
       onConfirm: () => {
+        const prev = session.status;
         session.status = "cancelled";
-        saveState(state);
         render();
-        showToast("Session cancelled", "info");
+        DB.updateSessionStatus(session.id, "cancelled")
+          .then(() => showToast("Session cancelled", "info"))
+          .catch((err) => {
+            session.status = prev;
+            render();
+            showToast((err && err.message) || "Failed to cancel session", "error");
+          });
       },
     });
   }
@@ -2607,10 +2670,16 @@
       body: `Closing archives <strong>${escapeHtml(session.title)}</strong> in Previous Sessions. <strong>Outstanding Pending or Cash payments will NOT be automatically marked as Paid</strong> — you can still update player payment statuses manually after archiving.`,
       confirmLabel: "Close & Archive",
       onConfirm: () => {
+        const prev = session.status;
         session.status = "archived";
-        saveState(state);
         render();
-        showToast("Session archived — payment statuses unchanged", "success");
+        DB.updateSessionStatus(session.id, "archived")
+          .then(() => showToast("Session archived — payment statuses unchanged", "success"))
+          .catch((err) => {
+            session.status = prev;
+            render();
+            showToast((err && err.message) || "Failed to archive session", "error");
+          });
       },
     });
   }
@@ -2651,16 +2720,7 @@
 
     switch (action) {
       case "retry-load":
-        isOffline = typeof navigator !== "undefined" ? !navigator.onLine : false;
-        try {
-          state = loadState();
-          loadError = false;
-          showToast(isOffline ? "Still offline — showing saved data" : "Games refreshed", isOffline ? "warning" : "success");
-        } catch (err) {
-          loadError = true;
-          showToast("Couldn't reload data", "error");
-        }
-        render();
+        syncFromDatabase(true);
         break;
 
       case "close-modal":
@@ -2959,9 +3019,14 @@
         if (s && pid && nextStatus) {
           const player = s.participants.find((p) => p.id === pid);
           if (player) {
+            const prevStatus = player.paymentStatus;
             player.paymentStatus = nextStatus;
-            saveState(state);
             render();
+            DB.updateParticipant(pid, { paymentStatus: nextStatus }).catch((err) => {
+              player.paymentStatus = prevStatus;
+              render();
+              showToast((err && err.message) || "Failed to update payment status", "error");
+            });
           }
         }
         break;
@@ -2976,32 +3041,11 @@
         openEditProfileModal();
         break;
 
-      case "confirm-reset-data":
-        openConfirmDialog({
-          tone: "warning",
-          title: "Reset sample data?",
-          body: "This restores the original Aada Va sample sessions and profile settings. Any custom sessions you added will be replaced.",
-          confirmLabel: "Reset Data",
-          onConfirm: () => {
-            state = {
-              profile: getDefaultProfile(),
-              sessions: buildSeedSessions(),
-            };
-            saveState(state);
-            ui.prevExpanded = false;
-            ui.selectedSport = "all";
-            ui.searchQuery = "";
-            render();
-            showToast("Sample data restored", "success");
-          },
-        });
-        break;
-
       case "confirm-sign-out":
         openConfirmDialog({
           tone: "danger",
           title: "Sign out?",
-          body: "Your games stay saved locally. You can sign back in anytime with your name and mobile number.",
+          body: "Your data stays safely stored in WoWSQL. You can sign back in anytime with your name and mobile number.",
           confirmLabel: "Sign Out",
           onConfirm: () => {
             if (state.profile.rememberMe !== false) {
@@ -3022,18 +3066,12 @@
         window.scrollTo({ top: 0, behavior: "instant" });
         break;
 
-      case "quick-demo-login": {
-        const def = getDefaultProfile();
-        state.profile = { ...state.profile, ...def, signedOut: false };
-        saveRememberedLogin(def.name, def.mobile, true);
-        saveState(state);
-        ui.view = "explore";
-        render();
-        showToast(`Signed in as ${def.name}`, "success");
-        break;
-      }
-
       case "sign-back-in":
+        if (!state.profile.mobile) {
+          ui.view = "login";
+          render();
+          break;
+        }
         state.profile.signedOut = false;
         saveState(state);
         render();
@@ -3152,6 +3190,7 @@
     if (target.id === "pref-reminders") {
       state.profile.reminders = target.checked;
       saveState(state);
+      DB.upsertProfile(state.profile).catch(() => {});
       showToast(target.checked ? "Session reminders enabled" : "Session reminders muted", "info");
       return;
     }
@@ -3159,6 +3198,7 @@
     if (target.id === "pref-default-cash") {
       state.profile.defaultCashAllowed = target.checked;
       saveState(state);
+      DB.upsertProfile(state.profile).catch(() => {});
       showToast(target.checked ? "Cash allowed by default" : "UPI-only by default", "info");
       return;
     }
@@ -3224,10 +3264,16 @@
     state.profile.signedOut = false;
     saveRememberedLogin(cleanName, formatted, remember);
     saveState(state);
+    DB.upsertProfile(state.profile).catch((err) => {
+      if (err && err.code === "DATA_API_DISABLED") {
+        showToast("Enable Data API in WoWSQL to sync profiles", "warning");
+      }
+    });
     ui.view = "explore";
     render();
     window.scrollTo({ top: 0, behavior: "instant" });
     showToast(`Welcome, ${cleanName.split(" ")[0]}!`, "success");
+    syncFromDatabase(false);
   });
 
   /* Host Form Submit */
@@ -3323,34 +3369,69 @@
           {
             id: "p-" + Date.now(),
             name: state.profile.name,
+            mobile: state.profile.mobile || "",
+            userId: state.profile.id,
             paymentStatus: "paid",
             method: "upi",
             isHost: true,
           },
         ],
       };
-      state.sessions.unshift(savedSession);
     }
 
-    saveState(state);
-    ui.editingSessionId = null;
-    ui.hostForm = null;
-    render();
-    openHostSuccessModal(savedSession, isEditing);
+    if (!state.profile.id || !state.profile.mobile) {
+      ui.view = "login";
+      render();
+      showToast("Please sign in with your name and mobile first", "warning");
+      return;
+    }
+
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+
+    (async () => {
+      try {
+        await DB.upsertProfile(state.profile);
+        if (isEditing && savedSession) {
+          await DB.updateSession(savedSession);
+        } else if (savedSession) {
+          await DB.createSession(savedSession);
+          state.sessions.unshift(savedSession);
+        }
+        ui.editingSessionId = null;
+        ui.hostForm = null;
+        render();
+        openHostSuccessModal(savedSession, isEditing);
+      } catch (err) {
+        if (submitBtn) submitBtn.disabled = false;
+        showToast(
+          err && err.code === "DATA_API_DISABLED"
+            ? "Enable Data API in WoWSQL → Project Settings → API"
+            : (err && err.message) || "Failed to save session to WoWSQL",
+          "error"
+        );
+      }
+    })();
   });
 
   /* Network offline/online awareness */
   window.addEventListener("offline", () => {
     isOffline = true;
     render();
-    showToast("You're offline — using saved data", "warning");
+    showToast("You're offline", "warning");
   });
   window.addEventListener("online", () => {
     isOffline = false;
-    render();
-    showToast("Back online", "success");
+    syncFromDatabase(true);
   });
 
-  /* Initial Render */
-  render();
+  /* Initial Boot: require login if no player identity saved, else load live DB */
+  if (!state.profile.mobile || state.profile.signedOut) {
+    ui.view = "login";
+    isLoading = false;
+    render();
+  } else {
+    render();
+    syncFromDatabase(false);
+  }
 })();
