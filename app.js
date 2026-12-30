@@ -1,0 +1,3356 @@
+/* ==========================================================================
+   Aada Va — Interactive Client-Side Application
+   100% localStorage persisted, zero backend, zero external dependencies
+   ========================================================================== */
+
+(function () {
+  "use strict";
+
+  const {
+    CURRENT_USER_ID,
+    SPORTS,
+    SPORT_ORDER,
+    TRIPLICANE_VENUES,
+    toIsoDate,
+    addDays,
+    getDefaultProfile,
+    buildSeedSessions,
+  } = window.TFC_DATA;
+
+  const {
+    escapeHtml,
+    getInitials,
+    formatCurrency,
+    getCostPerPlayer,
+    formatDateLabel,
+    formatTime12,
+    getSessionLifecycle,
+    isSessionPrevious,
+    buildMapsUrl,
+    crestSvg,
+    icon,
+    triplicaneMapSvg,
+    generateQrSvg,
+  } = window.TFC_UI;
+
+  const STORAGE_KEY = "aada_va_state_v1";
+  const LOGIN_MEMORY_KEY = "aada_va_login_v1";
+  const THEME_KEY = "aada_va_theme_v1";
+
+  function normalizeDigits(raw) {
+    const d = String(raw || "").replace(/\D/g, "");
+    return d.length > 10 && d.startsWith("91") ? d.slice(-10) : d;
+  }
+
+  function formatPhone(raw) {
+    const d = normalizeDigits(raw);
+    if (d.length === 10) return `${d.slice(0, 5)} ${d.slice(5)}`;
+    return String(raw || "").trim();
+  }
+
+  function loadRememberedLogin() {
+    try {
+      const raw = localStorage.getItem(LOGIN_MEMORY_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") return parsed;
+      }
+    } catch (err) {}
+    return { name: "", mobile: "", rememberMe: true };
+  }
+
+  function saveRememberedLogin(name, mobile, rememberMe) {
+    try {
+      if (rememberMe) {
+        localStorage.setItem(
+          LOGIN_MEMORY_KEY,
+          JSON.stringify({ name: name.trim(), mobile: formatPhone(mobile), rememberMe: true })
+        );
+      } else {
+        localStorage.removeItem(LOGIN_MEMORY_KEY);
+      }
+    } catch (err) {}
+  }
+
+  function getUserIdForMobile(mobile) {
+    const d = normalizeDigits(mobile);
+    if (d === "9840144512") return CURRENT_USER_ID;
+    return d ? "player-" + d : CURRENT_USER_ID;
+  }
+
+  function loadTheme() {
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      if (saved === "dark" || saved === "light") return saved;
+    } catch (err) {}
+    return "light";
+  }
+
+  function applyTheme(theme) {
+    const next = theme === "dark" ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", next);
+    document.documentElement.classList.toggle("dark", next === "dark");
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", next === "dark" ? "#09090b" : "#f9fafb");
+    try {
+      localStorage.setItem(THEME_KEY, next);
+    } catch (err) {}
+    return next;
+  }
+
+  let currentTheme = applyTheme(loadTheme());
+
+  /* ========================================================================
+     State Persistence
+     ======================================================================== */
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.sessions) && parsed.profile) {
+          return {
+            profile: { ...getDefaultProfile(), ...parsed.profile },
+            sessions: parsed.sessions,
+          };
+        }
+      }
+    } catch (err) {
+      // Ignore storage read errors and fall back to seed data
+    }
+    const initial = {
+      profile: getDefaultProfile(),
+      sessions: buildSeedSessions(),
+    };
+    saveState(initial);
+    return initial;
+  }
+
+  function saveState(nextState) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState));
+    } catch (err) {
+      // Ignore quota errors gracefully
+    }
+  }
+
+  let state = loadState();
+  let loadError = false;
+  let isOffline = typeof navigator !== "undefined" ? !navigator.onLine : false;
+
+  function renderEmptyState({ iconName = "search", tone = "", title, desc, actionsHtml = "", compact = false }) {
+    const iconToneCls = tone ? `empty-state-icon--${tone}` : "";
+    return `
+      <div class="empty-state ${compact ? "empty-state--compact" : ""}">
+        <div class="empty-state-icon ${iconToneCls}">${icon(iconName)}</div>
+        <h3>${escapeHtml(title)}</h3>
+        <p>${escapeHtml(desc)}</p>
+        ${actionsHtml ? `<div class="empty-state-actions">${actionsHtml}</div>` : ""}
+      </div>
+    `;
+  }
+
+  function renderOfflineBanner() {
+    if (!isOffline) return "";
+    return `
+      <div class="notice-banner" role="status">
+        <div class="notice-banner-left">
+          ${icon("alert")}
+          <span>You're offline — showing saved games on this device.</span>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="retry-load">${icon("reset")} Retry</button>
+      </div>
+    `;
+  }
+
+  /* Ephemeral UI State */
+  const ui = {
+    view: "explore", // explore | detail | host | my-sessions | manage | profile
+    selectedSport: "all",
+    searchOpen: false,
+    searchQuery: "",
+    activeSessionId: null,
+    backTarget: "explore",
+    editingSessionId: null,
+    prevExpanded: false, // ALWAYS collapsed by default
+    manageFilter: "all",
+    profileTab: "hosted",
+    venueDropdownOpen: false,
+    datePickerOpen: false,
+    dpYear: new Date().getFullYear(),
+    dpMonth: new Date().getMonth(),
+    timePickerOpen: false,
+    hostForm: null,
+  };
+
+  /* DOM References */
+  const sidebarNavEl = document.getElementById("sidebar-nav");
+  const bottomNavEl = document.getElementById("bottom-nav");
+  const sidebarProfileEl = document.getElementById("sidebar-profile-card");
+  const appViewEl = document.getElementById("app-view");
+  const mainContentEl = document.getElementById("main-content");
+  const modalRootEl = document.getElementById("modal-root");
+  const toastContainerEl = document.getElementById("toast-container");
+
+  /* Initialize static crest in sidebar */
+  document.querySelectorAll("[data-crest]").forEach((el) => {
+    el.innerHTML = crestSvg();
+  });
+
+  /* ========================================================================
+     Helpers
+     ======================================================================== */
+  function getSessionById(id) {
+    return state.sessions.find((s) => s.id === id) || null;
+  }
+
+  function isHost(session) {
+    return session && session.hostId === state.profile.id;
+  }
+
+  function isJoined(session) {
+    if (!session || isHost(session)) return false;
+    return session.participants.some((p) => p.userId === state.profile.id);
+  }
+
+  function getHostStats(session) {
+    const cpp = getCostPerPlayer(session);
+    let paidCount = 0;
+    let pendingCount = 0;
+    let cashCount = 0;
+    session.participants.forEach((p) => {
+      if (p.paymentStatus === "paid") paidCount++;
+      else if (p.paymentStatus === "cash") cashCount++;
+      else pendingCount++;
+    });
+    return {
+      cpp,
+      paidCount,
+      pendingCount,
+      cashCount,
+      totalPlayers: session.participants.length,
+      collected: paidCount * cpp,
+      outstanding: (pendingCount + cashCount) * cpp,
+      expectedTotal: session.participants.length * cpp,
+    };
+  }
+
+  function getLifecycleBadgeHtml(lifecycle) {
+    switch (lifecycle) {
+      case "live":
+        return `<span class="badge badge-green">Live</span>`;
+      case "completed":
+        return `<span class="badge badge-amber">Completed</span>`;
+      case "archived":
+        return `<span class="badge badge-muted">Archived</span>`;
+      case "cancelled":
+        return `<span class="badge badge-red">Cancelled</span>`;
+      default:
+        return `<span class="badge badge-orange">Upcoming</span>`;
+    }
+  }
+
+  function getPaymentStatusBadgeHtml(status) {
+    if (status === "paid") return `<span class="badge badge-green">Paid</span>`;
+    if (status === "cash") return `<span class="badge badge-sky">Cash</span>`;
+    return `<span class="badge badge-amber">Pending</span>`;
+  }
+
+  function parseTime24ToParts(time24) {
+    const [hRaw, mRaw] = String(time24 || "19:30").split(":").map(Number);
+    const h24 = Number.isFinite(hRaw) ? Math.max(0, Math.min(23, hRaw)) : 19;
+    const minute = Number.isFinite(mRaw) ? Math.max(0, Math.min(59, mRaw)) : 30;
+    const meridiem = h24 >= 12 ? "PM" : "AM";
+    const hour12 = h24 % 12 || 12;
+    return { hour12, minute, meridiem };
+  }
+
+  function partsToTime24(hour12, minute, meridiem) {
+    let h24 = Number(hour12) % 12;
+    if (meridiem === "PM") h24 += 12;
+    return `${String(h24).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+  }
+
+  function addMinutesToTime24(time24, durationMins) {
+    const [hRaw, mRaw] = String(time24 || "19:30").split(":").map(Number);
+    const startTotal = ((Number.isFinite(hRaw) ? hRaw : 19) * 60) + (Number.isFinite(mRaw) ? mRaw : 30);
+    const endTotal = startTotal + Number(durationMins || 90);
+    const wrapped = ((endTotal % 1440) + 1440) % 1440;
+    return {
+      endTime: `${String(Math.floor(wrapped / 60)).padStart(2, "0")}:${String(wrapped % 60).padStart(2, "0")}`,
+      nextDay: endTotal >= 1440,
+    };
+  }
+
+  function computeDurationMins(start24, end24) {
+    const [sh, sm] = String(start24 || "19:30").split(":").map(Number);
+    const [eh, em] = String(end24 || "21:00").split(":").map(Number);
+    let diff = (eh * 60 + em) - (sh * 60 + sm);
+    if (diff <= 0) diff += 1440;
+    if (diff <= 75) return 60;
+    if (diff <= 105) return 90;
+    return 120;
+  }
+
+  function createEmptyHostDraft(existingSession) {
+    if (existingSession) {
+      const durationMins = computeDurationMins(existingSession.startTime, existingSession.endTime);
+      const computed = addMinutesToTime24(existingSession.startTime, durationMins);
+      return {
+        sport: existingSession.sport,
+        preserveTitle: existingSession.title,
+        venueName: existingSession.venueName,
+        venueLocation: existingSession.venueLocation,
+        mapX: existingSession.mapX,
+        mapY: existingSession.mapY,
+        date: existingSession.date,
+        startTime: existingSession.startTime,
+        durationMins,
+        endTime: existingSession.endTime || computed.endTime,
+        totalCost: String(existingSession.totalCost),
+        capacity: Number(existingSession.capacity),
+        allowCash: Boolean(existingSession.allowCash),
+        upiId: existingSession.upiId || "",
+        upiMobile: existingSession.upiMobile || "",
+        qrDataUrl: existingSession.qrDataUrl || "",
+        errors: {},
+      };
+    }
+    return {
+      sport: "football",
+      preserveTitle: "",
+      venueName: "",
+      venueLocation: "",
+      mapX: 256,
+      mapY: 54,
+      date: addDays(new Date(), 1),
+      startTime: "19:30",
+      durationMins: 90,
+      endTime: "21:00",
+      totalCost: "1800",
+      capacity: 10,
+      allowCash: Boolean(state.profile.defaultCashAllowed),
+      upiId: state.profile.upiId || "",
+      upiMobile: state.profile.upiMobile || "",
+      qrDataUrl: "",
+      errors: {},
+    };
+  }
+
+  function getAutoTitle(draft) {
+    const sportMeta = SPORTS[draft.sport] || SPORTS.football;
+    if (ui.editingSessionId && draft.preserveTitle) {
+      const orig = getSessionById(ui.editingSessionId);
+      if (orig && orig.sport === draft.sport) return draft.preserveTitle;
+    }
+    return sportMeta.autoTitle;
+  }
+
+  /* ========================================================================
+     Toasts (Top-Center)
+     ======================================================================== */
+  function showToast(message, type = "info") {
+    const el = document.createElement("div");
+    el.className = `toast toast--${type}`;
+    el.innerHTML = `<span class="toast-dot"></span><span>${escapeHtml(message)}</span>`;
+    toastContainerEl.appendChild(el);
+    window.setTimeout(() => {
+      el.classList.add("is-leaving");
+      window.setTimeout(() => el.remove(), 220);
+    }, 2800);
+  }
+
+  /* ========================================================================
+     Clipboard Helper
+     ======================================================================== */
+  function copyText(text, label) {
+    if (!text) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard
+        .writeText(text)
+        .then(() => showToast(`${label} copied`, "success"))
+        .catch(() => fallbackCopy(text, label));
+    } else {
+      fallbackCopy(text, label);
+    }
+  }
+
+  function fallbackCopy(text, label) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand("copy");
+      showToast(`${label} copied`, "success");
+    } catch (err) {
+      showToast(`Copy failed — ${text}`, "warning");
+    }
+    ta.remove();
+  }
+
+  /* ========================================================================
+     Navigation Chrome Rendering
+     ======================================================================== */
+  const NAV_ITEMS = [
+    { id: "explore", label: "Explore", iconName: "explore" },
+    { id: "host", label: "Host", iconName: "host" },
+    { id: "my-sessions", label: "My Sessions", iconName: "sessions" },
+    { id: "profile", label: "Profile", iconName: "profile" },
+  ];
+
+  function getActiveNavId() {
+    if (ui.view === "detail") return ui.backTarget === "my-sessions" ? "my-sessions" : ui.backTarget === "profile" ? "profile" : "explore";
+    if (ui.view === "manage") return "my-sessions";
+    return ui.view;
+  }
+
+  function renderNav() {
+    const activeId = getActiveNavId();
+    if (sidebarNavEl) {
+      sidebarNavEl.innerHTML = NAV_ITEMS.map(
+        (item) => `
+        <button type="button" class="sidebar-nav-btn ${activeId === item.id ? "is-active" : ""}" data-nav="${item.id}" aria-current="${activeId === item.id ? "page" : "false"}">
+          ${icon(item.iconName)}
+          <span>${item.label}</span>
+        </button>
+      `
+      ).join("");
+    }
+
+    bottomNavEl.innerHTML = NAV_ITEMS.map(
+      (item) => `
+      <button type="button" class="bottom-nav-btn ${activeId === item.id ? "is-active" : ""}" data-nav="${item.id}" aria-current="${activeId === item.id ? "page" : "false"}">
+        ${icon(item.iconName)}
+        <span>${item.label}</span>
+      </button>
+    `
+    ).join("");
+
+    if (!sidebarProfileEl) return;
+    sidebarProfileEl.innerHTML = `
+      <span class="avatar avatar--accent">${escapeHtml(getInitials(state.profile.name))}</span>
+      <span class="sidebar-profile-info">
+        <span class="sidebar-profile-name">${escapeHtml(state.profile.signedOut ? "Guest Player" : state.profile.name)}</span>
+        <span class="sidebar-profile-sub">${escapeHtml(state.profile.neighborhood)}</span>
+      </span>
+    `;
+
+    // Sync desktop sidebar theme switch right above the profile card
+    const footerEl = sidebarProfileEl.parentElement;
+    if (footerEl) {
+      let themeBtn = document.getElementById("sidebar-theme-btn");
+      if (!themeBtn) {
+        themeBtn = document.createElement("button");
+        themeBtn.type = "button";
+        themeBtn.id = "sidebar-theme-btn";
+        themeBtn.className = "sidebar-theme-btn";
+        themeBtn.setAttribute("data-action", "toggle-theme");
+        footerEl.insertBefore(themeBtn, sidebarProfileEl);
+      }
+      const isDark = currentTheme === "dark";
+      themeBtn.setAttribute("aria-label", isDark ? "Switch to light theme" : "Switch to dark theme");
+      themeBtn.innerHTML = `
+        <span class="sidebar-theme-left">
+          ${icon(isDark ? "moon" : "sun")}
+          <span>${isDark ? "Dark Theme" : "Light Theme"}</span>
+        </span>
+        <span class="theme-pill-tag">${isDark ? "Gold" : "Minimal"}</span>
+      `;
+    }
+  }
+
+  function navigateTo(view, opts = {}) {
+    ui.venueDropdownOpen = false;
+    ui.datePickerOpen = false;
+    ui.timePickerOpen = false;
+    if (view === "host" && !opts.editSessionId) {
+      ui.editingSessionId = null;
+      ui.hostForm = createEmptyHostDraft(null);
+    }
+    if (opts.editSessionId) {
+      const target = getSessionById(opts.editSessionId);
+      if (target) {
+        ui.editingSessionId = target.id;
+        ui.hostForm = createEmptyHostDraft(target);
+      }
+    }
+    if (opts.sessionId) {
+      ui.activeSessionId = opts.sessionId;
+    }
+    if (opts.backTarget) {
+      ui.backTarget = opts.backTarget;
+    }
+    if (view === "manage") {
+      ui.manageFilter = "all";
+    }
+    ui.view = view;
+    render();
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
+  /* ========================================================================
+     View 1: Explore Screen
+     ======================================================================== */
+  function getExploreSessions() {
+    return state.sessions
+      .filter((s) => !isSessionPrevious(s))
+      .sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime));
+  }
+
+  function renderSessionCard(session) {
+    const sport = SPORTS[session.sport] || SPORTS.football;
+    const cpp = getCostPerPlayer(session);
+    const count = session.participants.length;
+    const cap = session.capacity;
+    const spotsLeft = Math.max(0, cap - count);
+    const pct = Math.min(100, Math.round((count / Math.max(1, cap)) * 100));
+    const hosting = isHost(session);
+    const joined = isJoined(session);
+
+    const statusBadge = hosting
+      ? `<span class="badge badge-orange-solid">Hosting</span>`
+      : joined
+      ? `<span class="badge badge-green">Joined</span>`
+      : "";
+
+    let actionBtn = "";
+    if (hosting) {
+      actionBtn = `<button type="button" class="btn btn-accent-soft btn-sm" data-action="open-manage" data-id="${session.id}">${icon("settings")} Manage</button>`;
+    } else if (joined) {
+      actionBtn = `<button type="button" class="btn btn-green-soft btn-sm" data-action="open-detail" data-id="${session.id}">${icon("check")} Joined</button>`;
+    } else if (spotsLeft === 0) {
+      actionBtn = `<button type="button" class="btn btn-secondary btn-sm" disabled>Full</button>`;
+    } else {
+      actionBtn = `<button type="button" class="btn btn-primary btn-sm" data-action="quick-join" data-id="${session.id}">${icon("join")} Join Session</button>`;
+    }
+
+    const spotsText =
+      spotsLeft === 0
+        ? `<span class="capacity-spots is-full">Session full</span>`
+        : spotsLeft <= 2
+        ? `<span class="capacity-spots is-urgent">${spotsLeft} spot${spotsLeft === 1 ? "" : "s"} left</span>`
+        : `<span class="capacity-spots">${spotsLeft} spots left</span>`;
+
+    return `
+      <article class="session-card">
+        <div class="session-card-media" data-action="open-detail" data-id="${session.id}">
+          <img src="${sport.image}" alt="${escapeHtml(sport.label)} session at ${escapeHtml(session.venueName)}" />
+          <div class="session-card-scrim"></div>
+          <div class="card-media-top">
+            <div class="card-media-left">
+              <span class="badge badge-dark">${icon(sport.id)} ${escapeHtml(sport.label)}</span>
+              ${statusBadge}
+            </div>
+            <span class="price-badge">${formatCurrency(cpp)}<span>/player</span></span>
+          </div>
+        </div>
+        <div class="session-card-body">
+          <h2 class="session-card-title" data-action="open-detail" data-id="${session.id}">${escapeHtml(session.venueName)}</h2>
+          <div class="session-meta-list">
+            <div class="session-meta-row tabular">
+              ${icon("calendar")}
+              <span>${escapeHtml(formatDateLabel(session.date))} · ${escapeHtml(formatTime12(session.startTime))} – ${escapeHtml(formatTime12(session.endTime))}</span>
+            </div>
+            <div class="session-meta-row">
+              ${icon("pin")}
+              <span>${escapeHtml((session.venueLocation || "").split(",")[0].trim() || "Triplicane, Chennai")}</span>
+            </div>
+          </div>
+
+          <div class="capacity-block">
+            <div class="capacity-header">
+              <span class="capacity-count">${count} / ${cap} players</span>
+              ${spotsText}
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" style="width:${pct}%"></div>
+            </div>
+          </div>
+
+          <div class="session-card-footer">
+            <div class="host-mini">
+              <span class="avatar ${hosting ? "avatar--accent" : ""}">${escapeHtml(getInitials(session.hostName))}</span>
+              <div class="host-mini-info">
+                <span class="host-mini-name">${escapeHtml(session.hostName)}</span>
+                <span class="host-mini-pay">${session.allowCash ? "UPI / Cash" : "UPI Only"}</span>
+              </div>
+            </div>
+            ${actionBtn}
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
+  function renderExplore() {
+    const upcoming = getExploreSessions();
+    const counts = { all: upcoming.length, football: 0, badminton: 0, pickleball: 0, cricket: 0 };
+    upcoming.forEach((s) => {
+      if (counts[s.sport] != null) counts[s.sport]++;
+    });
+
+    const q = ui.searchQuery.trim().toLowerCase();
+    const filtered = upcoming.filter((s) => {
+      const sportMatch = ui.selectedSport === "all" || s.sport === ui.selectedSport;
+      if (!sportMatch) return false;
+      if (!q) return true;
+      const sportLabel = (SPORTS[s.sport] && SPORTS[s.sport].label) || "";
+      return (
+        s.venueName.toLowerCase().includes(q) ||
+        s.venueLocation.toLowerCase().includes(q) ||
+        s.title.toLowerCase().includes(q) ||
+        s.hostName.toLowerCase().includes(q) ||
+        sportLabel.toLowerCase().includes(q)
+      );
+    });
+
+    const chipDefs = [
+      { id: "all", label: "All Sports", iconName: "all" },
+      ...SPORT_ORDER.map((id) => ({ id, label: SPORTS[id].label, iconName: id })),
+    ];
+
+    const chipsHtml = chipDefs
+      .map(
+        (chip) => `
+      <button type="button" class="filter-chip ${ui.selectedSport === chip.id ? "is-active" : ""}" data-action="filter-sport" data-sport="${chip.id}">
+        ${icon(chip.iconName)}
+        <span>${chip.label}</span>
+        <span class="chip-count">${counts[chip.id] || 0}</span>
+      </button>
+    `
+      )
+      .join("");
+
+    const allFull = upcoming.length > 0 && upcoming.every((s) => s.participants.length >= s.capacity);
+    const fullBanner = allFull
+      ? `
+        <div class="notice-banner" role="status">
+          <div class="notice-banner-left">
+            ${icon("alert")}
+            <span>No slots available right now — all upcoming games are full.</span>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" data-nav="host">Host One</button>
+        </div>
+      `
+      : "";
+
+    const gridHtml = loadError
+      ? renderEmptyState({
+          iconName: "alert",
+          tone: "danger",
+          title: "Couldn't load games",
+          desc: "Something went wrong while reading saved sessions on this device. Retry or restore sample data.",
+          actionsHtml: `
+            <button type="button" class="btn btn-secondary" data-action="retry-load">${icon("reset")} Retry</button>
+            <button type="button" class="btn btn-primary" data-action="confirm-reset-data">Restore Sample Data</button>
+          `,
+        })
+      : upcoming.length === 0
+      ? renderEmptyState({
+          iconName: "calendar",
+          tone: "muted",
+          title: "No games scheduled",
+          desc: "There are no upcoming sessions in Triplicane right now. Host a game or restore sample matches.",
+          actionsHtml: `
+            <button type="button" class="btn btn-primary" data-nav="host">Host a Session</button>
+            <button type="button" class="btn btn-secondary" data-action="confirm-reset-data">Restore Samples</button>
+          `,
+        })
+      : filtered.length > 0
+      ? `<div class="session-grid">${filtered.map(renderSessionCard).join("")}</div>`
+      : renderEmptyState({
+          iconName: "search",
+          title: "No matching games",
+          desc: q
+            ? `No games match "${ui.searchQuery.trim()}". Try another venue, sport, or host.`
+            : "No games found for this sport yet. Browse all sports or start your own game.",
+          actionsHtml: `
+            <button type="button" class="btn btn-secondary" data-action="reset-filters">Show All Sports</button>
+            <button type="button" class="btn btn-primary" data-nav="host">Host a Session</button>
+          `,
+        });
+
+    return `
+      <div class="page-pad">
+        ${renderOfflineBanner()}
+        <header class="explore-topbar">
+          <button type="button" class="brand-lockup" data-action="reset-filters" aria-label="Aada Va home">
+            <span class="brand-crest">${crestSvg()}</span>
+            <span class="brand-text">
+              <span class="brand-wordmark">AADA <span class="brand-accent">VA</span></span>
+              <span class="brand-sub">Triplicane, Chennai</span>
+            </span>
+          </button>
+          <div class="topbar-actions">
+            <button type="button" class="icon-btn" data-action="toggle-theme" aria-label="${currentTheme === "dark" ? "Switch to light theme" : "Switch to dark theme"}" title="${currentTheme === "dark" ? "Switch to light theme" : "Switch to dark theme"}">
+              ${icon(currentTheme === "dark" ? "sun" : "moon")}
+            </button>
+            <button type="button" class="icon-btn ${ui.searchOpen || q ? "is-active" : ""}" data-action="toggle-search" aria-label="Toggle search" aria-expanded="${ui.searchOpen ? "true" : "false"}">
+              ${icon(ui.searchOpen ? "close" : "search")}
+            </button>
+          </div>
+        </header>
+
+        <section class="explore-hero">
+          <h1 class="page-title">Find Your Next Game</h1>
+          <p class="page-subtitle">Join turf football, box cricket, indoor shuttles, and dusk pickleball hosted by players across Triplicane.</p>
+        </section>
+
+        <div class="search-drawer ${ui.searchOpen ? "is-open" : ""}" id="search-drawer">
+          <div class="search-drawer-inner">
+            <div class="search-input-wrap">
+              <span class="search-icon">${icon("search")}</span>
+              <input
+                type="search"
+                id="explore-search-input"
+                class="search-input"
+                placeholder="Search by venue, sport, or host..."
+                value="${escapeHtml(ui.searchQuery)}"
+                autocomplete="off"
+              />
+              ${
+                ui.searchQuery
+                  ? `<button type="button" class="search-clear-btn" data-action="clear-search" aria-label="Clear search">${icon("close")}</button>`
+                  : ""
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="chip-strip" role="tablist" aria-label="Filter by sport">
+          ${chipsHtml}
+        </div>
+
+        <section aria-label="Upcoming sessions">
+          ${fullBanner}
+          ${gridHtml}
+        </section>
+      </div>
+    `;
+  }
+
+  /* ========================================================================
+     View 2: Session Details Screen
+     ======================================================================== */
+  function renderDetailActionButton(session, fullWidth = false) {
+    const lifecycle = getSessionLifecycle(session);
+    const hosting = isHost(session);
+    const joined = isJoined(session);
+    const spotsLeft = Math.max(0, session.capacity - session.participants.length);
+    const cls = fullWidth ? "btn btn-lg btn-block" : "btn btn-lg";
+
+    if (hosting) {
+      return `<button type="button" class="${cls} btn-accent-soft" data-action="open-manage" data-id="${session.id}">${icon("settings")} Manage Session</button>`;
+    }
+    if (lifecycle === "cancelled") {
+      return `<button type="button" class="${cls} btn-secondary" disabled>Session Cancelled</button>`;
+    }
+    if (lifecycle === "archived" || lifecycle === "completed") {
+      return `<button type="button" class="${cls} btn-secondary" disabled>Session Ended</button>`;
+    }
+    if (joined) {
+      return `<button type="button" class="${cls} btn-green-soft" data-action="open-pass" data-id="${session.id}">${icon("check")} You're In — View Pass</button>`;
+    }
+    if (spotsLeft === 0) {
+      return `<button type="button" class="${cls} btn-secondary" disabled>Session Full</button>`;
+    }
+    return `<button type="button" class="${cls} btn-primary" data-action="open-join" data-id="${session.id}">${icon("join")} Join Session</button>`;
+  }
+
+  function renderDetail() {
+    const session = getSessionById(ui.activeSessionId);
+    if (!session) {
+      return `
+        <div class="page-pad">
+          ${renderOfflineBanner()}
+          ${renderEmptyState({
+            iconName: "alert",
+            tone: "warning",
+            title: "Session unavailable",
+            desc: "This game couldn't be loaded — it may have been removed or isn't available anymore.",
+            actionsHtml: `
+              <button type="button" class="btn btn-secondary" data-nav="explore">Back to Explore</button>
+              <button type="button" class="btn btn-primary" data-nav="host">Host a Session</button>
+            `,
+          })}
+        </div>
+      `;
+    }
+    const sport = SPORTS[session.sport] || SPORTS.football;
+    const cpp = getCostPerPlayer(session);
+    const count = session.participants.length;
+    const spotsLeft = Math.max(0, session.capacity - count);
+    const pct = Math.min(100, Math.round((count / Math.max(1, session.capacity)) * 100));
+    const lifecycle = getSessionLifecycle(session);
+    const hosting = isHost(session);
+    const joined = isJoined(session);
+
+    const statusBadge = hosting
+      ? `<span class="badge badge-orange-solid">Hosting</span>`
+      : joined
+      ? `<span class="badge badge-green">Joined</span>`
+      : getLifecycleBadgeHtml(lifecycle);
+
+    const rosterHtml = session.participants
+      .map(
+        (p) => `
+      <div class="roster-row">
+        <div class="roster-row-left">
+          <span class="avatar ${p.isHost || p.userId === state.profile.id ? "avatar--accent" : ""}">${escapeHtml(getInitials(p.name))}</span>
+          <div style="min-width:0">
+            <div class="roster-name">${escapeHtml(p.name)}${p.isHost ? " · Host" : ""}${p.userId === state.profile.id ? " (You)" : ""}</div>
+            <div class="roster-sub">${p.method === "cash" ? "Cash on venue" : "UPI transfer"}${p.mobile ? ` · <span class="tabular">${escapeHtml(formatPhone(p.mobile))}</span>` : ""}</div>
+          </div>
+        </div>
+        ${getPaymentStatusBadgeHtml(p.paymentStatus)}
+      </div>
+    `
+      )
+      .join("");
+
+    return `
+      <div class="detail-hero">
+        <img src="${sport.image}" alt="${escapeHtml(sport.label)}" />
+        <div class="detail-hero-scrim"></div>
+        <button type="button" class="icon-btn detail-hero-back" data-action="go-back" aria-label="Go back">
+          ${icon("back")}
+        </button>
+        <div class="detail-hero-content">
+          <div class="detail-hero-badges">
+            <span class="badge badge-dark">${icon(sport.id)} ${escapeHtml(sport.label)}</span>
+            ${statusBadge}
+          </div>
+          <h1 class="detail-title">${escapeHtml(session.title)}</h1>
+          <div class="detail-datetime">
+            ${icon("calendar")}
+            <span>${escapeHtml(formatDateLabel(session.date))} · ${escapeHtml(formatTime12(session.startTime))} – ${escapeHtml(formatTime12(session.endTime))}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="detail-layout">
+        <div class="detail-main">
+          <section class="surface-card detail-card">
+            <div class="cost-grid">
+              <div class="stat-tile">
+                <div class="stat-tile-label">Cost per player</div>
+                <div class="stat-tile-value stat-tile-value--accent">${formatCurrency(cpp)}</div>
+                <div class="stat-tile-sub">${formatCurrency(session.totalCost)} ÷ ${session.capacity}</div>
+              </div>
+              <div class="stat-tile">
+                <div class="stat-tile-label">Total session cost</div>
+                <div class="stat-tile-value">${formatCurrency(session.totalCost)}</div>
+                <div class="stat-tile-sub">${spotsLeft} spot${spotsLeft === 1 ? "" : "s"} left</div>
+              </div>
+            </div>
+            <div class="capacity-block">
+              <div class="capacity-header">
+                <span class="capacity-count">${count} / ${session.capacity} players confirmed</span>
+                <span class="capacity-spots">${pct}% full</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" style="width:${pct}%"></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="surface-card detail-card">
+            <div class="map-card-header">
+              <h2 class="section-heading">${icon("pin")} Venue & Map</h2>
+              <div class="map-venue-name">${escapeHtml(session.venueName)}</div>
+              <div class="map-venue-address">${escapeHtml(session.venueLocation)}</div>
+            </div>
+            <div class="triplicane-map-wrap">
+              ${triplicaneMapSvg(session.venueName, session.mapX, session.mapY)}
+            </div>
+            <a class="btn btn-secondary btn-block" href="${buildMapsUrl(session.venueName + " " + session.venueLocation)}" target="_blank" rel="noopener noreferrer">
+              ${icon("external")} Open in Google Maps
+            </a>
+          </section>
+
+          <section class="surface-card detail-card">
+            <h2 class="section-heading" style="margin-bottom:12px;">Host & Payments</h2>
+            <div class="host-card-row">
+              <span class="avatar avatar--md avatar--accent">${escapeHtml(getInitials(session.hostName))}</span>
+              <div class="host-card-meta">
+                <div class="host-card-name">${escapeHtml(session.hostName)}</div>
+                <div class="host-card-sub">Aada Va Community Host</div>
+              </div>
+            </div>
+            <div class="payment-mode-pills">
+              <span class="badge badge-orange">${icon("upi")} Pay via UPI</span>
+              ${
+                session.allowCash
+                  ? `<span class="badge badge-sky">${icon("cash")} Cash Allowed</span>`
+                  : `<span class="badge badge-muted">UPI Only · No Cash</span>`
+              }
+            </div>
+          </section>
+
+          <section class="surface-card detail-card">
+            <h2 class="section-heading">Players Roster <span class="count-pill">${count}</span></h2>
+            ${
+              spotsLeft === 0 && !hosting && !joined
+                ? `<div class="notice-banner" style="margin-top:12px;margin-bottom:4px;"><div class="notice-banner-left">${icon("alert")}<span>No slots available — this session is full.</span></div><button type="button" class="btn btn-secondary btn-sm" data-nav="explore">Browse</button></div>`
+                : ""
+            }
+            ${
+              rosterHtml
+                ? `<div class="roster-list">${rosterHtml}</div>`
+                : renderEmptyState({
+                    iconName: "users",
+                    tone: "muted",
+                    compact: true,
+                    title: "No players yet",
+                    desc: "Be the first player to claim a spot for this session.",
+                  })
+            }
+          </section>
+        </div>
+
+        <aside class="detail-side">
+          <div class="surface-card desktop-action-card">
+            <div class="stat-tile-label">Your share</div>
+            <div class="stat-tile-value stat-tile-value--accent tabular" style="font-size:30px;">${formatCurrency(cpp)} <span style="font-size:13px;font-weight: 400;color:var(--text-secondary);">/ player</span></div>
+            <div class="form-hint tabular">${spotsLeft} of ${session.capacity} spots available · ${session.allowCash ? "UPI or Cash" : "UPI Only"}</div>
+            ${renderDetailActionButton(session, true)}
+          </div>
+        </aside>
+      </div>
+
+      <div class="detail-sticky-bar">
+        <div class="sticky-bar-price">
+          <span class="sticky-bar-amount">${formatCurrency(cpp)}</span>
+          <span class="sticky-bar-label">per player</span>
+        </div>
+        ${renderDetailActionButton(session, false)}
+      </div>
+    `;
+  }
+
+  /* ========================================================================
+     View 3: Host Form — Create & Edit Session
+     ======================================================================== */
+  function renderVenueDropdownList(query) {
+    const q = (query || "").trim().toLowerCase();
+    const matches = TRIPLICANE_VENUES.filter(
+      (v) =>
+        !q ||
+        v.name.toLowerCase().includes(q) ||
+        v.area.toLowerCase().includes(q) ||
+        v.address.toLowerCase().includes(q)
+    );
+    if (matches.length === 0) {
+      return `
+        <div style="padding:14px 12px;text-align:center;">
+          <div style="font-size:13px;font-weight:600;color:var(--text-primary);margin-bottom:3px;">No matching Triplicane venue</div>
+          <div class="form-hint" style="margin-bottom:8px;">Keep your custom address above or check it on Google Maps.</div>
+          <button type="button" class="btn btn-secondary btn-sm" data-action="close-venue-dropdown">Use custom address</button>
+        </div>
+      `;
+    }
+    return matches
+      .map(
+        (v) => `
+      <button type="button" class="venue-option" data-action="select-venue" data-venue-id="${v.id}">
+        ${icon("pin")}
+        <span>
+          <div class="venue-option-name">${escapeHtml(v.name)} · ${escapeHtml(v.area)}</div>
+          <div class="venue-option-addr">${escapeHtml(v.address)}</div>
+        </span>
+      </button>
+    `
+      )
+      .join("");
+  }
+
+  function formatLongDate(isoDate) {
+    if (!isoDate) return "";
+    const parts = isoDate.split("-").map(Number);
+    if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return isoDate;
+    const d = new Date(parts[0], parts[1] - 1, parts[2]);
+    return d.toLocaleDateString("en-US", {
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    });
+  }
+
+  function renderCalendarPopoverHtml(selectedIso) {
+    const year = ui.dpYear;
+    const month = ui.dpMonth;
+    const monthLabel = new Date(year, month, 1).toLocaleDateString("en-US", {
+      month: "long",
+      year: "numeric",
+    });
+    const firstDow = new Date(year, month, 1).getDay();
+    const todayIso = toIsoDate(new Date());
+    const weekdays = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+
+    const cells = [];
+    for (let i = 0; i < 42; i++) {
+      const cellDate = new Date(year, month, 1 - firstDow + i);
+      const iso = toIsoDate(cellDate);
+      const isOutside = cellDate.getMonth() !== month;
+      const isToday = iso === todayIso;
+      const isSelected = iso === selectedIso;
+      const cls = [
+        "cal-day",
+        isOutside ? "is-outside" : "",
+        isToday ? "is-today" : "",
+        isSelected ? "is-selected" : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      cells.push(
+        `<button type="button" class="${cls}" data-action="dp-select" data-date="${iso}" aria-label="${escapeHtml(formatLongDate(iso))}" aria-pressed="${isSelected}">${cellDate.getDate()}</button>`
+      );
+    }
+
+    return `
+      <div class="cal-header">
+        <button type="button" class="cal-nav-btn" data-action="dp-prev" aria-label="Previous month">${icon("back")}</button>
+        <span class="cal-caption">${escapeHtml(monthLabel)}</span>
+        <button type="button" class="cal-nav-btn" data-action="dp-next" aria-label="Next month">${icon("chevronRight")}</button>
+      </div>
+      <div class="cal-grid">
+        ${weekdays.map((w) => `<span class="cal-weekday">${w}</span>`).join("")}
+        ${cells.join("")}
+      </div>
+      <div class="cal-footer">
+        <button type="button" class="cal-foot-btn" data-action="dp-today">Today</button>
+        <button type="button" class="cal-foot-btn cal-foot-close" data-action="dp-close">Close</button>
+      </div>
+    `;
+  }
+
+  function refreshDatePopover() {
+    const pop = document.getElementById("date-popover");
+    const trig = document.getElementById("date-picker-trigger");
+    if (!pop || !trig) return;
+    const selectedIso = (ui.hostForm && ui.hostForm.date) || "";
+    pop.classList.toggle("is-open", ui.datePickerOpen);
+    trig.classList.toggle("is-open", ui.datePickerOpen);
+    trig.setAttribute("aria-expanded", ui.datePickerOpen ? "true" : "false");
+    if (ui.datePickerOpen) {
+      pop.innerHTML = renderCalendarPopoverHtml(selectedIso);
+    }
+  }
+
+  function renderTimeWheelHtml(time24) {
+    const { hour12, minute, meridiem } = parseTime24ToParts(time24);
+    const hours = Array.from({ length: 12 }, (_, i) => i + 1);
+    const mins = Array.from({ length: 60 }, (_, i) => i);
+    const mers = ["AM", "PM"];
+
+    return `
+      <div class="wheel-labels">
+        <span>Hour</span>
+        <span>Min</span>
+        <span>Period</span>
+      </div>
+      <div class="wheel-wrapper">
+        <div class="wheel-highlight"></div>
+        <div class="wheel-col" id="wheel-hour" data-wheel="hour">
+          ${hours
+            .map(
+              (h) =>
+                `<button type="button" class="wheel-item ${h === hour12 ? "is-selected" : ""}" data-action="wheel-pick" data-wheel="hour" data-val="${h}">${String(h).padStart(2, "0")}</button>`
+            )
+            .join("")}
+        </div>
+        <div class="wheel-col" id="wheel-min" data-wheel="min">
+          ${mins
+            .map(
+              (m) =>
+                `<button type="button" class="wheel-item ${m === minute ? "is-selected" : ""}" data-action="wheel-pick" data-wheel="min" data-val="${m}">${String(m).padStart(2, "0")}</button>`
+            )
+            .join("")}
+        </div>
+        <div class="wheel-col" id="wheel-mer" data-wheel="mer">
+          ${mers
+            .map(
+              (p) =>
+                `<button type="button" class="wheel-item ${p === meridiem ? "is-selected" : ""}" data-action="wheel-pick" data-wheel="mer" data-val="${p}">${p}</button>`
+            )
+            .join("")}
+        </div>
+      </div>
+      <div class="wheel-footer">
+        <span class="wheel-preview" id="wheel-preview">${escapeHtml(formatTime12(time24))}</span>
+        <button type="button" class="cal-foot-btn" data-action="tp-close">Done</button>
+      </div>
+    `;
+  }
+
+  function scrollWheelToSelected(colId, smooth = false) {
+    const col = document.getElementById(colId);
+    if (!col) return;
+    const sel = col.querySelector(".wheel-item.is-selected");
+    if (!sel) return;
+    const targetTop = sel.offsetTop - 72; // 72px top padding centers 36px row in 180px col
+    col.scrollTo({ top: Math.max(0, targetTop), behavior: smooth ? "smooth" : "instant" });
+  }
+
+  function updateSlotSummaryUi() {
+    const d = ui.hostForm;
+    if (!d) return;
+    const calc = addMinutesToTime24(d.startTime, d.durationMins || 90);
+    d.endTime = calc.endTime;
+    const endHidden = document.getElementById("host-end-time");
+    if (endHidden) endHidden.value = calc.endTime;
+    const startHidden = document.getElementById("host-start-time");
+    if (startHidden) startHidden.value = d.startTime;
+    const trigTxt = document.getElementById("time-trigger-text");
+    if (trigTxt) trigTxt.textContent = formatTime12(d.startTime);
+    const previewEl = document.getElementById("wheel-preview");
+    if (previewEl) previewEl.textContent = formatTime12(d.startTime);
+    const summaryEl = document.getElementById("slot-summary");
+    if (summaryEl) {
+      summaryEl.innerHTML = `${icon("clock")} <span>Slot: <strong>${escapeHtml(formatTime12(d.startTime))} – ${escapeHtml(formatTime12(calc.endTime))}</strong>${calc.nextDay ? " (+1 day)" : ""}</span>`;
+    }
+  }
+
+  function refreshTimePopover() {
+    const pop = document.getElementById("time-popover");
+    const trig = document.getElementById("time-picker-trigger");
+    if (!pop || !trig) return;
+    pop.classList.toggle("is-open", ui.timePickerOpen);
+    trig.classList.toggle("is-open", ui.timePickerOpen);
+    trig.setAttribute("aria-expanded", ui.timePickerOpen ? "true" : "false");
+    if (ui.timePickerOpen) {
+      const curTime = (ui.hostForm && ui.hostForm.startTime) || "19:30";
+      pop.innerHTML = renderTimeWheelHtml(curTime);
+      bindWheelScrollListeners();
+      window.requestAnimationFrame(() => {
+        scrollWheelToSelected("wheel-hour", false);
+        scrollWheelToSelected("wheel-min", false);
+        scrollWheelToSelected("wheel-mer", false);
+      });
+    }
+  }
+
+  function bindWheelScrollListeners() {
+    ["wheel-hour", "wheel-min", "wheel-mer"].forEach((colId) => {
+      const col = document.getElementById(colId);
+      if (!col || col.dataset.bound === "1") return;
+      col.dataset.bound = "1";
+      let timer = null;
+      col.addEventListener("scroll", () => {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => {
+          if (!ui.hostForm) return;
+          const idx = Math.round(col.scrollTop / 36);
+          const items = col.querySelectorAll(".wheel-item");
+          const clamped = Math.max(0, Math.min(items.length - 1, idx));
+          const picked = items[clamped];
+          if (!picked) return;
+          items.forEach((it, i) => it.classList.toggle("is-selected", i === clamped));
+          const parts = parseTime24ToParts(ui.hostForm.startTime);
+          const wType = col.getAttribute("data-wheel");
+          const val = picked.getAttribute("data-val");
+          if (wType === "hour") parts.hour12 = Number(val);
+          else if (wType === "min") parts.minute = Number(val);
+          else if (wType === "mer") parts.meridiem = val;
+          ui.hostForm.startTime = partsToTime24(parts.hour12, parts.minute, parts.meridiem);
+          updateSlotSummaryUi();
+        }, 70);
+      });
+    });
+  }
+
+  function renderHostForm() {
+    if (ui.editingSessionId && !getSessionById(ui.editingSessionId)) {
+      return `
+        <div class="page-pad">
+          ${renderEmptyState({
+            iconName: "alert",
+            tone: "warning",
+            title: "Session not found",
+            desc: "The game you tried to edit couldn't be loaded or was removed.",
+            actionsHtml: `
+              <button type="button" class="btn btn-secondary" data-nav="my-sessions">My Sessions</button>
+              <button type="button" class="btn btn-primary" data-nav="host">Create New Session</button>
+            `,
+          })}
+        </div>
+      `;
+    }
+    if (!ui.hostForm) ui.hostForm = createEmptyHostDraft(null);
+    const d = ui.hostForm;
+    const isEditing = Boolean(ui.editingSessionId);
+    const errs = d.errors || {};
+    const costNum = Math.max(0, Number(d.totalCost) || 0);
+    const rawCap = Number(d.capacity);
+    const calcCap = Number.isFinite(rawCap) && rawCap >= 2 ? Math.min(40, rawCap) : 2;
+    const displayCap = d.capacity === "" || Number.isNaN(rawCap) ? "" : rawCap;
+    const perPerson = costNum > 0 ? Math.round(costNum / calcCap) : 0;
+
+    const qrBlock = d.qrDataUrl
+      ? `
+      <div class="qr-preview-row">
+        <img src="${d.qrDataUrl}" alt="Uploaded UPI QR code preview" class="qr-thumb" />
+        <div style="flex:1;min-width:0">
+          <div style="font-size:13px;font-weight:600;margin-bottom:6px;">Custom QR Ready</div>
+          <div class="qr-upload-actions">
+            <label class="btn btn-secondary btn-sm" style="cursor:pointer">
+              ${icon("upload")} Replace
+              <input type="file" accept="image/*" id="qr-file-input" class="sr-only" />
+            </label>
+            <button type="button" class="btn btn-danger-soft btn-sm" data-action="confirm-remove-qr">
+              ${icon("trash")} Remove
+            </button>
+          </div>
+        </div>
+      </div>
+    `
+      : `
+      <div class="qr-upload-actions" style="align-items:center;justify-content:space-between;">
+        <div class="form-hint">Optional — upload your UPI QR image, or we'll generate a crisp Aada Va QR automatically.</div>
+        <label class="btn btn-secondary btn-sm" style="cursor:pointer">
+          ${icon("upload")} Upload QR
+          <input type="file" accept="image/*" id="qr-file-input" class="sr-only" />
+        </label>
+      </div>
+    `;
+
+    return `
+      <div class="page-pad">
+        ${
+          isEditing
+            ? `
+          <div class="page-header-with-back">
+            <button type="button" class="icon-btn" data-action="cancel-edit" aria-label="Back">${icon("back")}</button>
+            <div>
+              <h1 class="page-title" style="font-size:24px;">Edit Session</h1>
+              <p class="form-hint">Existing players and payment statuses are preserved.</p>
+            </div>
+          </div>
+        `
+            : `
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Host a Game</h1>
+              <p class="page-subtitle">Set the turf, time, and cost split. Players in Triplicane can join right away.</p>
+            </div>
+          </div>
+        `
+        }
+
+        <form id="host-session-form" class="host-form" novalidate>
+          <!-- Sport Selection -->
+          <section class="surface-card form-section">
+            <div class="form-label" style="margin-bottom:10px;">Select Sport<span class="required-star">*</span></div>
+            <div class="sport-picker-grid">
+              ${SPORT_ORDER.map(
+                (id) => `
+                <button type="button" class="sport-option ${d.sport === id ? "is-selected" : ""}" data-action="pick-sport" data-sport="${id}">
+                  ${icon(id)}
+                  <span>${SPORTS[id].label}</span>
+                </button>
+              `
+              ).join("")}
+            </div>
+          </section>
+
+          <!-- Venue Details -->
+          <section class="surface-card form-section">
+            <h2 class="form-section-title">${icon("pin")} Venue Details</h2>
+
+            <div class="form-group">
+              <label for="host-venue-name" class="form-label">Venue Name<span class="required-star">*</span></label>
+              <input type="text" id="host-venue-name" class="form-input ${errs.venueName ? "is-invalid" : ""}" placeholder="e.g., Marina Turf Arena" value="${escapeHtml(d.venueName)}" />
+              <div class="form-error ${errs.venueName ? "is-visible" : ""}" id="err-venueName">${escapeHtml(errs.venueName || "")}</div>
+            </div>
+
+            <div class="form-group">
+              <label for="host-venue-location" class="form-label">Venue Location (Google Maps Search)<span class="required-star">*</span></label>
+              <div class="venue-combo" id="venue-combo">
+                <input
+                  type="text"
+                  id="host-venue-location"
+                  class="form-input ${errs.venueLocation ? "is-invalid" : ""}"
+                  placeholder="Search Triplicane venues or enter address..."
+                  value="${escapeHtml(d.venueLocation)}"
+                  autocomplete="off"
+                />
+                <div class="venue-dropdown ${ui.venueDropdownOpen ? "is-open" : ""}" id="venue-dropdown" role="listbox">
+                  <div class="venue-dropdown-header">
+                    <span class="venue-dropdown-title">Triplicane Venues</span>
+                    <button type="button" class="dropdown-close-pill" data-action="close-venue-dropdown" aria-label="Close venue suggestions">
+                      <span>Close</span>
+                      ${icon("close")}
+                    </button>
+                  </div>
+                  <div class="venue-dropdown-list" id="venue-dropdown-list">
+                    ${renderVenueDropdownList(d.venueLocation)}
+                  </div>
+                </div>
+              </div>
+              <a
+                id="verify-maps-link"
+                class="verify-maps-link"
+                href="${buildMapsUrl((d.venueName ? d.venueName + " " : "") + (d.venueLocation || "Triplicane Chennai"))}"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                ${icon("external")} Verify location on Google Maps
+              </a>
+              <div class="form-error ${errs.venueLocation ? "is-visible" : ""}" id="err-venueLocation">${escapeHtml(errs.venueLocation || "")}</div>
+            </div>
+          </section>
+
+          <!-- Schedule -->
+          <section class="surface-card form-section">
+            <h2 class="form-section-title">${icon("calendar")} Date & Time</h2>
+
+            <div class="form-group">
+              <label for="date-picker-trigger" class="form-label">Date<span class="required-star">*</span></label>
+              <div class="date-picker-wrap" id="date-picker-wrap">
+                <input type="hidden" id="host-date" value="${escapeHtml(d.date)}" />
+                <button
+                  type="button"
+                  id="date-picker-trigger"
+                  class="date-trigger ${errs.date ? "is-invalid" : ""} ${ui.datePickerOpen ? "is-open" : ""}"
+                  data-action="toggle-date-picker"
+                  aria-haspopup="dialog"
+                  aria-expanded="${ui.datePickerOpen ? "true" : "false"}"
+                >
+                  <span class="date-trigger-text ${d.date ? "" : "is-placeholder"}" id="date-trigger-text">${escapeHtml(d.date ? formatLongDate(d.date) : "Pick a date")}</span>
+                  ${icon("calendar")}
+                </button>
+                <div class="date-popover ${ui.datePickerOpen ? "is-open" : ""}" id="date-popover" role="dialog" aria-label="Choose session date">
+                  ${ui.datePickerOpen ? renderCalendarPopoverHtml(d.date) : ""}
+                </div>
+              </div>
+              <div class="form-error ${errs.date ? "is-visible" : ""}" id="err-date">${escapeHtml(errs.date || "")}</div>
+            </div>
+
+            <div class="form-group">
+              <label for="time-picker-trigger" class="form-label">Start Time<span class="required-star">*</span></label>
+              <div class="time-picker-wrap" id="time-picker-wrap">
+                <input type="hidden" id="host-start-time" value="${escapeHtml(d.startTime)}" />
+                <input type="hidden" id="host-end-time" value="${escapeHtml(d.endTime)}" />
+                <button
+                  type="button"
+                  id="time-picker-trigger"
+                  class="date-trigger ${errs.startTime ? "is-invalid" : ""} ${ui.timePickerOpen ? "is-open" : ""}"
+                  data-action="toggle-time-picker"
+                  aria-haspopup="dialog"
+                  aria-expanded="${ui.timePickerOpen ? "true" : "false"}"
+                >
+                  <span class="date-trigger-text" id="time-trigger-text">${escapeHtml(formatTime12(d.startTime))}</span>
+                  ${icon("clock")}
+                </button>
+                <div class="time-popover ${ui.timePickerOpen ? "is-open" : ""}" id="time-popover" role="dialog" aria-label="Choose start time">
+                  ${ui.timePickerOpen ? renderTimeWheelHtml(d.startTime) : ""}
+                </div>
+              </div>
+              <div class="form-error ${errs.startTime ? "is-visible" : ""}" id="err-startTime">${escapeHtml(errs.startTime || "")}</div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:0">
+              <span class="form-label">Duration<span class="required-star">*</span></span>
+              <div class="duration-grid" role="group" aria-label="Session duration">
+                ${[
+                  { mins: 60, label: "1 hr" },
+                  { mins: 90, label: "1.5 hrs" },
+                  { mins: 120, label: "2 hrs" },
+                ]
+                  .map(
+                    (opt) =>
+                      `<button type="button" class="duration-pill ${(Number(d.durationMins) || 90) === opt.mins ? "is-selected" : ""}" data-action="pick-duration" data-mins="${opt.mins}">${opt.label}</button>`
+                  )
+                  .join("")}
+              </div>
+              ${(() => {
+                const slot = addMinutesToTime24(d.startTime, d.durationMins || 90);
+                return `<div class="slot-summary" id="slot-summary">${icon("clock")} <span>Slot: <strong>${escapeHtml(formatTime12(d.startTime))} – ${escapeHtml(formatTime12(slot.endTime))}</strong>${slot.nextDay ? " (+1 day)" : ""}</span></div>`;
+              })()}
+            </div>
+          </section>
+
+          <!-- Cost & Capacity -->
+          <section class="surface-card form-section">
+            <h2 class="form-section-title">Cost & Capacity</h2>
+            <div class="form-row-2" style="margin-bottom:12px;">
+              <div class="form-group" style="margin-bottom:0">
+                <label for="host-total-cost" class="form-label">Total Session Cost (₹)<span class="required-star">*</span></label>
+                <input type="number" id="host-total-cost" class="form-input tabular ${errs.totalCost ? "is-invalid" : ""}" min="1" step="10" inputmode="numeric" placeholder="1800" value="${escapeHtml(d.totalCost)}" />
+                <div class="form-error ${errs.totalCost ? "is-visible" : ""}" id="err-totalCost">${escapeHtml(errs.totalCost || "")}</div>
+              </div>
+              <div class="form-group" style="margin-bottom:0">
+                <label for="host-capacity" class="form-label">Max Participants<span class="required-star">*</span></label>
+                <div class="stepper">
+                  <button type="button" class="stepper-btn" data-action="cap-dec" aria-label="Decrease participants">−</button>
+                  <input type="number" id="host-capacity" class="stepper-value" min="2" max="40" inputmode="numeric" value="${escapeHtml(displayCap)}" />
+                  <button type="button" class="stepper-btn" data-action="cap-inc" aria-label="Increase participants">+</button>
+                </div>
+                <div class="form-error ${errs.capacity ? "is-visible" : ""}" id="err-capacity">${escapeHtml(errs.capacity || "")}</div>
+              </div>
+            </div>
+
+            <div class="calc-banner">
+              <div>
+                <div class="calc-label">Cost per person</div>
+                <div class="calc-formula" id="calc-formula">${formatCurrency(costNum)} ÷ ${calcCap} players</div>
+              </div>
+              <div class="calc-amount" id="calc-amount">${formatCurrency(perPerson)}</div>
+            </div>
+          </section>
+
+          <!-- Payment Configuration -->
+          <section class="surface-card form-section">
+            <h2 class="form-section-title">${icon("upi")} Payment Configuration</h2>
+
+            <div class="toggle-row" style="margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border);">
+              <div class="toggle-info">
+                <span class="toggle-title">Allow Cash Payment</span>
+                <span class="toggle-desc">Let players opt to pay cash at the venue</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="host-allow-cash" ${d.allowCash ? "checked" : ""} />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <div class="form-group">
+              <label for="host-upi-id" class="form-label">UPI ID</label>
+              <input type="text" id="host-upi-id" class="form-input" placeholder="e.g., name@okaxis" value="${escapeHtml(d.upiId)}" />
+            </div>
+
+            <div class="form-group">
+              <label for="host-upi-mobile" class="form-label">UPI-linked Mobile Number</label>
+              <input type="tel" id="host-upi-mobile" class="form-input tabular" placeholder="e.g., 98401 44512" value="${escapeHtml(d.upiMobile)}" />
+            </div>
+
+            <div class="form-group">
+              <div class="form-label">UPI QR Code</div>
+              <div class="qr-upload-box">${qrBlock}</div>
+            </div>
+
+            <div class="form-error ${errs.payment ? "is-visible" : ""}" id="err-payment">${escapeHtml(errs.payment || "")}</div>
+          </section>
+
+          <button type="submit" class="btn btn-primary btn-lg btn-block">
+            ${isEditing ? "Save Changes" : "Create Session"}
+          </button>
+        </form>
+      </div>
+    `;
+  }
+
+  function updateCalcBannerLive() {
+    const d = ui.hostForm;
+    if (!d) return;
+    const costNum = Math.max(0, Number(d.totalCost) || 0);
+    const capNum = Math.max(2, Math.min(40, Number(d.capacity) || 2));
+    const formulaEl = document.getElementById("calc-formula");
+    const amountEl = document.getElementById("calc-amount");
+    if (formulaEl) formulaEl.textContent = `${formatCurrency(costNum)} ÷ ${capNum} players`;
+    if (amountEl) amountEl.textContent = formatCurrency(costNum > 0 ? Math.round(costNum / capNum) : 0);
+  }
+
+  function updateVerifyMapsLink() {
+    const d = ui.hostForm;
+    const link = document.getElementById("verify-maps-link");
+    if (!d || !link) return;
+    link.href = buildMapsUrl((d.venueName ? d.venueName + " " : "") + (d.venueLocation || "Triplicane Chennai"));
+  }
+
+  function validateHostForm(d) {
+    const errors = {};
+    if (!d.sport || !SPORTS[d.sport]) errors.sport = "Select a sport.";
+    if (!d.venueName.trim()) errors.venueName = "Venue name is required.";
+    if (!d.venueLocation.trim()) errors.venueLocation = "Venue location is required.";
+    if (!d.date) errors.date = "Date is required.";
+    if (!d.startTime) errors.startTime = "Start time is required.";
+    if (!d.durationMins || Number(d.durationMins) <= 0) {
+      d.durationMins = 90;
+    }
+    d.endTime = addMinutesToTime24(d.startTime, d.durationMins).endTime;
+    const cost = Number(d.totalCost);
+    if (!Number.isFinite(cost) || cost <= 0) {
+      errors.totalCost = "Enter a valid cost greater than ₹0.";
+    }
+    const cap = Number(d.capacity);
+    if (!Number.isInteger(cap) || cap < 2 || cap > 40) {
+      errors.capacity = "Capacity must be between 2 and 40.";
+    }
+    const hasUpi = Boolean(d.upiId.trim() || d.upiMobile.trim() || d.qrDataUrl);
+    if (!d.allowCash && !hasUpi) {
+      errors.payment = "Enable Cash or add at least one UPI detail (UPI ID, mobile, or QR).";
+    }
+    return errors;
+  }
+
+  /* ========================================================================
+     View 4: My Sessions Screen
+     ======================================================================== */
+  function renderMySessionCard(session, isPreviousSection) {
+    const sport = SPORTS[session.sport] || SPORTS.football;
+    const hosting = isHost(session);
+    const cpp = getCostPerPlayer(session);
+    const lifecycle = getSessionLifecycle(session);
+    const count = session.participants.length;
+
+    let actionRowHtml = "";
+    if (hosting) {
+      if (lifecycle === "upcoming" || lifecycle === "live") {
+        // STRICT 3 buttons on exact same horizontal line: Manage | Edit | Cancel
+        actionRowHtml = `
+          <div class="action-row-3">
+            <button type="button" class="btn btn-accent-soft" data-action="open-manage" data-id="${session.id}">${icon("settings")} Manage</button>
+            <button type="button" class="btn btn-secondary" data-action="edit-session" data-id="${session.id}">${icon("edit")} Edit</button>
+            <button type="button" class="btn btn-danger-soft" data-action="confirm-cancel" data-id="${session.id}">${icon("close")} Cancel</button>
+          </div>
+        `;
+      } else if (lifecycle === "completed") {
+        // STRICT 2 buttons on exact same horizontal line: Edit | Close
+        actionRowHtml = `
+          <div class="action-row-2">
+            <button type="button" class="btn btn-secondary" data-action="edit-session" data-id="${session.id}">${icon("edit")} Edit</button>
+            <button type="button" class="btn btn-accent-soft" data-action="confirm-close" data-id="${session.id}">${icon("check")} Close</button>
+          </div>
+        `;
+      } else {
+        // Archived or Cancelled: Review Payments | Details
+        actionRowHtml = `
+          <div class="action-row-2">
+            <button type="button" class="btn btn-accent-soft" data-action="open-manage" data-id="${session.id}">${icon("upi")} Review Payments</button>
+            <button type="button" class="btn btn-secondary" data-action="open-detail" data-id="${session.id}" data-back="my-sessions">${icon("eye")} Details</button>
+          </div>
+        `;
+      }
+    } else {
+      actionRowHtml = `
+        <button type="button" class="btn btn-secondary btn-sm btn-block" data-action="open-detail" data-id="${session.id}" data-back="my-sessions">${icon("eye")} View Details</button>
+      `;
+    }
+
+    const roleBadge = hosting
+      ? `<span class="badge badge-orange">Hosting</span>`
+      : `<span class="badge badge-green">Joined</span>`;
+
+    const stateBadge = isPreviousSection ? getLifecycleBadgeHtml(lifecycle) : lifecycle === "live" ? getLifecycleBadgeHtml("live") : "";
+
+    return `
+      <article class="surface-card my-session-card">
+        <div class="my-session-top">
+          <div class="my-session-thumb" data-action="open-detail" data-id="${session.id}" data-back="my-sessions" style="cursor:pointer;">
+            <img src="${sport.image}" alt="${escapeHtml(sport.label)}" />
+          </div>
+          <div class="my-session-info">
+            <div class="my-session-badges">
+              ${roleBadge}
+              <span class="badge badge-muted">${escapeHtml(sport.label)}</span>
+              ${stateBadge}
+            </div>
+            <div class="my-session-title" data-action="open-detail" data-id="${session.id}" data-back="my-sessions">${escapeHtml(session.venueName)}</div>
+            <div class="my-session-meta">
+              <div class="my-session-meta-row">
+                ${icon("calendar")}
+                <span>${escapeHtml(formatDateLabel(session.date))} · ${escapeHtml(formatTime12(session.startTime))} · ${escapeHtml((session.venueLocation || "").split(",")[0].trim() || "Triplicane")}</span>
+              </div>
+              <div class="my-session-meta-row">
+                ${icon("users")}
+                <span>${count}/${session.capacity} players · ${formatCurrency(cpp)}/ea</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        ${actionRowHtml}
+      </article>
+    `;
+  }
+
+  function renderMySessions() {
+    const mine = state.sessions.filter((s) => isHost(s) || isJoined(s));
+    const upcoming = mine
+      .filter((s) => !isSessionPrevious(s))
+      .sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime));
+    const previous = mine
+      .filter((s) => isSessionPrevious(s))
+      .sort((a, b) => (b.date + b.startTime).localeCompare(a.date + a.startTime));
+
+    const upcomingHtml =
+      upcoming.length > 0
+        ? `<div class="session-grid">${upcoming.map((s) => renderMySessionCard(s, false)).join("")}</div>`
+        : `
+      <div class="empty-state">
+        <div class="empty-state-icon">${icon("sessions")}</div>
+        <h3>No upcoming sessions</h3>
+        <p>Join a local game on Explore or host your own match in Triplicane.</p>
+        <div class="empty-state-actions">
+          <button type="button" class="btn btn-secondary" data-nav="explore">Explore Games</button>
+          <button type="button" class="btn btn-primary" data-nav="host">Host a Session</button>
+        </div>
+      </div>
+    `;
+
+    const previousInner =
+      previous.length > 0
+        ? previous.map((s) => renderMySessionCard(s, true)).join("")
+        : renderEmptyState({
+            iconName: "calendar",
+            tone: "muted",
+            compact: true,
+            title: "No previous sessions",
+            desc: "Completed, archived, or cancelled games will appear here automatically.",
+          });
+
+    return `
+      <div class="page-pad">
+        ${renderOfflineBanner()}
+        <div class="page-header">
+          <div>
+            <h1 class="page-title">My Sessions</h1>
+            <p class="page-subtitle">Manage the games you host and keep track of spots you've joined.</p>
+          </div>
+        </div>
+
+        <section class="my-sessions-section">
+          <h2 class="section-heading" style="margin-bottom:12px;">
+            Upcoming Sessions <span class="count-pill">${upcoming.length}</span>
+          </h2>
+          ${upcomingHtml}
+        </section>
+
+        <section class="surface-card accordion-card">
+          <button
+            type="button"
+            class="accordion-trigger"
+            data-action="toggle-prev-accordion"
+            aria-expanded="${ui.prevExpanded ? "true" : "false"}"
+            aria-controls="prev-sessions-panel"
+          >
+            <span class="accordion-trigger-left">
+              <span>Previous Sessions</span>
+              <span class="count-pill">${previous.length}</span>
+            </span>
+            <span class="accordion-chevron">${icon("chevronDown")}</span>
+          </button>
+          <div class="accordion-panel ${ui.prevExpanded ? "is-open" : ""}" id="prev-sessions-panel">
+            <div class="accordion-panel-inner">
+              <div class="accordion-list">
+                ${previousInner}
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    `;
+  }
+
+  /* ========================================================================
+     View 5: Host Session Management View
+     ======================================================================== */
+  function renderManage() {
+    const session = getSessionById(ui.activeSessionId);
+    if (!session) {
+      return `
+        <div class="page-pad">
+          ${renderOfflineBanner()}
+          ${renderEmptyState({
+            iconName: "alert",
+            tone: "warning",
+            title: "Couldn't load management view",
+            desc: "This hosted session may have been removed or failed to load from storage.",
+            actionsHtml: `
+              <button type="button" class="btn btn-secondary" data-nav="my-sessions">Back to My Sessions</button>
+              <button type="button" class="btn btn-primary" data-nav="host">Host New Game</button>
+            `,
+          })}
+        </div>
+      `;
+    }
+    const lifecycle = getSessionLifecycle(session);
+    const stats = getHostStats(session);
+    const denom = Math.max(1, stats.totalPlayers);
+    const paidPct = (stats.paidCount / denom) * 100;
+    const cashPct = (stats.cashCount / denom) * 100;
+    const pendingPct = (stats.pendingCount / denom) * 100;
+
+    let overviewActions = "";
+    if (lifecycle === "upcoming" || lifecycle === "live") {
+      overviewActions = `
+        <div class="action-row-2">
+          <button type="button" class="btn btn-secondary" data-action="edit-session" data-id="${session.id}">${icon("edit")} Edit</button>
+          <button type="button" class="btn btn-danger-soft" data-action="confirm-cancel" data-id="${session.id}">${icon("close")} Cancel</button>
+        </div>
+      `;
+    } else if (lifecycle === "completed") {
+      overviewActions = `
+        <div class="action-row-2">
+          <button type="button" class="btn btn-secondary" data-action="edit-session" data-id="${session.id}">${icon("edit")} Edit</button>
+          <button type="button" class="btn btn-accent-soft" data-action="confirm-close" data-id="${session.id}">${icon("check")} Close</button>
+        </div>
+      `;
+    } else {
+      overviewActions = `
+        <button type="button" class="btn btn-secondary btn-block" data-action="open-detail" data-id="${session.id}" data-back="manage">${icon("eye")} View Public Details</button>
+      `;
+    }
+
+    const filteredRoster = session.participants.filter(
+      (p) => ui.manageFilter === "all" || p.paymentStatus === ui.manageFilter
+    );
+
+    const filterChips = [
+      { id: "all", label: "All", count: stats.totalPlayers },
+      { id: "paid", label: "Paid", count: stats.paidCount },
+      { id: "pending", label: "Pending", count: stats.pendingCount },
+      { id: "cash", label: "Cash", count: stats.cashCount },
+    ]
+      .map(
+        (c) => `
+      <button type="button" class="filter-chip ${ui.manageFilter === c.id ? "is-active" : ""}" data-action="manage-filter" data-filter="${c.id}">
+        <span>${c.label}</span>
+        <span class="chip-count">${c.count}</span>
+      </button>
+    `
+      )
+      .join("");
+
+    const rosterRows =
+      filteredRoster.length > 0
+        ? filteredRoster
+            .map(
+              (p) => `
+        <div class="manage-roster-row">
+          <div class="manage-roster-head">
+            <div class="roster-row-left">
+              <span class="avatar ${p.isHost ? "avatar--accent" : ""}">${escapeHtml(getInitials(p.name))}</span>
+              <div style="min-width:0">
+                <div class="roster-name">${escapeHtml(p.name)}${p.isHost ? " · Host" : ""}</div>
+                <div class="roster-sub tabular">${formatCurrency(stats.cpp)} · ${p.method === "cash" ? "Selected Cash" : "Selected UPI"}</div>
+                ${p.mobile ? `<a class="roster-phone" href="tel:${escapeHtml(normalizeDigits(p.mobile))}">${escapeHtml(formatPhone(p.mobile))}</a>` : ""}
+              </div>
+            </div>
+            ${getPaymentStatusBadgeHtml(p.paymentStatus)}
+          </div>
+          <div class="status-seg" role="group" aria-label="Payment status for ${escapeHtml(p.name)}">
+            <button type="button" class="seg-btn ${p.paymentStatus === "paid" ? "is-active--paid" : ""}" data-action="set-pay-status" data-id="${session.id}" data-pid="${p.id}" data-status="paid">Paid</button>
+            <button type="button" class="seg-btn ${p.paymentStatus === "pending" ? "is-active--pending" : ""}" data-action="set-pay-status" data-id="${session.id}" data-pid="${p.id}" data-status="pending">Pending</button>
+            <button type="button" class="seg-btn ${p.paymentStatus === "cash" ? "is-active--cash" : ""}" data-action="set-pay-status" data-id="${session.id}" data-pid="${p.id}" data-status="cash">Cash</button>
+          </div>
+        </div>
+      `
+            )
+            .join("")
+        : session.participants.length === 0
+        ? renderEmptyState({
+            iconName: "users",
+            tone: "muted",
+            compact: true,
+            title: "No players joined yet",
+            desc: "Share your game link or venue details so players in Triplicane can claim a spot.",
+            actionsHtml: `<button type="button" class="btn btn-secondary btn-sm" data-action="open-detail" data-id="${session.id}" data-back="manage">${icon("eye")} View Public Details</button>`,
+          })
+        : renderEmptyState({
+            iconName: "search",
+            tone: "muted",
+            compact: true,
+            title: `No ${ui.manageFilter} players`,
+            desc: "Try switching the status filter to see everyone on the roster.",
+            actionsHtml: `<button type="button" class="btn btn-secondary btn-sm" data-action="manage-filter" data-filter="all">Show All Players</button>`,
+          });
+
+    return `
+      <div class="page-pad">
+        <div class="page-header-with-back">
+          <button type="button" class="icon-btn" data-action="go-manage-back" aria-label="Back to My Sessions">${icon("back")}</button>
+          <div style="flex:1;min-width:0">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+              ${getLifecycleBadgeHtml(lifecycle)}
+              <span class="badge badge-muted">${escapeHtml((SPORTS[session.sport] || SPORTS.football).label)}</span>
+            </div>
+            <h1 class="page-title" style="font-size:22px;">${escapeHtml(session.title)}</h1>
+          </div>
+        </div>
+
+        <div class="manage-layout">
+          <section class="surface-card manage-overview">
+            <div class="cost-grid" style="margin-bottom:0">
+              <div class="stat-tile">
+                <div class="stat-tile-label">Total Collected</div>
+                <div class="stat-tile-value stat-tile-value--green">${formatCurrency(stats.collected)}</div>
+                <div class="stat-tile-sub">${stats.paidCount} paid player${stats.paidCount === 1 ? "" : "s"}</div>
+              </div>
+              <div class="stat-tile">
+                <div class="stat-tile-label">Outstanding</div>
+                <div class="stat-tile-value stat-tile-value--amber">${formatCurrency(stats.outstanding)}</div>
+                <div class="stat-tile-sub">${stats.pendingCount + stats.cashCount} awaiting</div>
+              </div>
+            </div>
+
+            <div>
+              <div class="progress-track" style="height:10px;margin-bottom:8px;">
+                <div class="progress-fill--green" style="width:${paidPct}%"></div>
+                <div class="progress-fill--sky" style="width:${cashPct}%"></div>
+                <div class="progress-fill--amber" style="width:${pendingPct}%"></div>
+              </div>
+              <div class="legend-row">
+                <span class="legend-item"><span class="legend-dot legend-dot--green"></span>Paid (${stats.paidCount})</span>
+                <span class="legend-item"><span class="legend-dot legend-dot--sky"></span>Cash (${stats.cashCount})</span>
+                <span class="legend-item"><span class="legend-dot legend-dot--amber"></span>Pending (${stats.pendingCount})</span>
+              </div>
+            </div>
+
+            <div class="manage-meta-grid">
+              <div>Schedule<strong>${escapeHtml(formatDateLabel(session.date))} · ${escapeHtml(formatTime12(session.startTime))}</strong></div>
+              <div>Per Player<strong>${formatCurrency(stats.cpp)}</strong></div>
+              <div>Venue<strong>${escapeHtml(session.venueName)}</strong></div>
+              <div>Spots Filled<strong>${stats.totalPlayers} / ${session.capacity}</strong></div>
+            </div>
+
+            ${overviewActions}
+          </section>
+
+          <section class="surface-card manage-roster-card">
+            <h2 class="section-heading">Participants & Payments <span class="count-pill">${stats.totalPlayers}</span></h2>
+            <div class="chip-strip" style="margin:0;padding:2px 0 4px;">
+              ${filterChips}
+            </div>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              ${rosterRows}
+            </div>
+          </section>
+        </div>
+      </div>
+    `;
+  }
+
+  /* ========================================================================
+     View 6: Profile Screen
+     ======================================================================== */
+  function renderProfile() {
+    const p = state.profile;
+    const hosted = state.sessions.filter((s) => isHost(s));
+    const joined = state.sessions.filter((s) => isJoined(s));
+    const totalGames = hosted.length + joined.length;
+    const activeList = ui.profileTab === "hosted" ? hosted : joined;
+
+    const listHtml =
+      activeList.length > 0
+        ? activeList
+            .map((s) => {
+              const lifecycle = getSessionLifecycle(s);
+              return `
+          <button
+            type="button"
+            class="surface-card profile-session-item"
+            data-action="${ui.profileTab === "hosted" ? "open-manage" : "open-detail"}"
+            data-id="${s.id}"
+            data-back="profile"
+          >
+            <div style="min-width:0">
+              <div style="font-family:var(--font-display);font-size:15px;font-weight: 600;color:var(--text-primary);margin-bottom:3px;">${escapeHtml(s.venueName)}</div>
+              <div style="font-size:12px;color:var(--text-secondary);" class="tabular">${escapeHtml(formatDateLabel(s.date))} · ${escapeHtml(formatTime12(s.startTime))} · ${escapeHtml((SPORTS[s.sport] || SPORTS.football).label)}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+              ${getLifecycleBadgeHtml(lifecycle)}
+              <span style="color:var(--text-muted);width:16px;height:16px;display:inline-flex;">${icon("chevronRight")}</span>
+            </div>
+          </button>
+        `;
+            })
+            .join("")
+        : renderEmptyState({
+            iconName: ui.profileTab === "hosted" ? "host" : "explore",
+            tone: "muted",
+            compact: true,
+            title: ui.profileTab === "hosted" ? "No hosted games yet" : "No joined games yet",
+            desc:
+              ui.profileTab === "hosted"
+                ? "Start your first turf, shuttle, pickleball, or box cricket session in Triplicane."
+                : "Browse upcoming games nearby and claim your spot.",
+            actionsHtml:
+              ui.profileTab === "hosted"
+                ? `<button type="button" class="btn btn-primary btn-sm" data-nav="host">Host a Session</button>`
+                : `<button type="button" class="btn btn-primary btn-sm" data-nav="explore">Explore Games</button>`,
+          });
+
+    const signedOutBanner = p.signedOut
+      ? `
+      <div class="surface-card signed-out-banner">
+        <div>
+          <div style="font-size:14px;font-weight: 600;color:var(--amber);">Signed out locally</div>
+          <div class="form-hint">Log in with your name & mobile number anytime.</div>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" data-action="open-login">Log In</button>
+      </div>
+    `
+      : "";
+
+    return `
+      <div class="page-pad">
+        ${renderOfflineBanner()}
+        ${signedOutBanner}
+
+        <section class="surface-card profile-header-card">
+          <span class="avatar avatar--lg avatar--accent">${escapeHtml(getInitials(p.name))}</span>
+          <div class="profile-header-info">
+            <h1 class="profile-name">${escapeHtml(p.name)}</h1>
+            <div class="profile-loc">${escapeHtml(p.mobile ? formatPhone(p.mobile) : p.neighborhood)}</div>
+            <div class="profile-since">${escapeHtml(p.neighborhood)} · ${escapeHtml(p.memberSince)}</div>
+          </div>
+          <button type="button" class="icon-btn" data-action="open-edit-profile" aria-label="Edit profile">
+            ${icon("edit")}
+          </button>
+        </section>
+
+        <section class="profile-stats">
+          <div class="surface-card profile-stat-card">
+            <div class="profile-stat-num">${hosted.length}</div>
+            <div class="profile-stat-label">Hosted</div>
+          </div>
+          <div class="surface-card profile-stat-card">
+            <div class="profile-stat-num">${joined.length}</div>
+            <div class="profile-stat-label">Joined</div>
+          </div>
+          <div class="surface-card profile-stat-card">
+            <div class="profile-stat-num">${totalGames}</div>
+            <div class="profile-stat-label">Total Games</div>
+          </div>
+        </section>
+
+        <div class="tabs-bar" role="tablist">
+          <button type="button" class="tab-btn ${ui.profileTab === "hosted" ? "is-active" : ""}" data-action="profile-tab" data-tab="hosted" role="tab" aria-selected="${ui.profileTab === "hosted"}">Hosted (${hosted.length})</button>
+          <button type="button" class="tab-btn ${ui.profileTab === "joined" ? "is-active" : ""}" data-action="profile-tab" data-tab="joined" role="tab" aria-selected="${ui.profileTab === "joined"}">Joined (${joined.length})</button>
+        </div>
+
+        <section class="profile-session-list">
+          ${listHtml}
+        </section>
+
+        <h2 class="section-heading" style="margin-bottom:10px;">Settings</h2>
+        <section class="surface-card settings-card">
+          <button type="button" class="settings-row" data-action="open-edit-profile">
+            <div class="settings-row-left">
+              <span class="settings-icon">${icon("upi")}</span>
+              <div>
+                <div class="settings-title">Edit Profile & Default UPI</div>
+                <div class="settings-desc">${escapeHtml(p.upiId || "Add default UPI ID & mobile")}</div>
+              </div>
+            </div>
+            <span style="color:var(--text-muted);width:18px;height:18px;display:inline-flex;">${icon("chevronRight")}</span>
+          </button>
+
+          <div class="settings-row">
+            <div class="settings-row-left">
+              <span class="settings-icon">${icon(currentTheme === "dark" ? "moon" : "sun")}</span>
+              <div>
+                <div class="settings-title">Dark Theme</div>
+                <div class="settings-desc">${currentTheme === "dark" ? "Baroworks obsidian & gold" : "Modern Minimal blue"}</div>
+              </div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="pref-dark-theme" ${currentTheme === "dark" ? "checked" : ""} />
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+
+          <div class="settings-row">
+            <div class="settings-row-left">
+              <span class="settings-icon">${icon("bell")}</span>
+              <div>
+                <div class="settings-title">Session Reminders</div>
+                <div class="settings-desc">Get pinged before kickoff</div>
+              </div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="pref-reminders" ${p.reminders ? "checked" : ""} />
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+
+          <div class="settings-row">
+            <div class="settings-row-left">
+              <span class="settings-icon">${icon("cash")}</span>
+              <div>
+                <div class="settings-title">Default Cash Allowed</div>
+                <div class="settings-desc">Pre-enable cash when hosting</div>
+              </div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="pref-default-cash" ${p.defaultCashAllowed ? "checked" : ""} />
+              <span class="switch-slider"></span>
+            </label>
+          </div>
+
+          <button type="button" class="settings-row" data-action="confirm-reset-data">
+            <div class="settings-row-left">
+              <span class="settings-icon">${icon("reset")}</span>
+              <div>
+                <div class="settings-title">Reset Sample Data</div>
+                <div class="settings-desc">Restore original Triplicane sessions</div>
+              </div>
+            </div>
+            <span style="color:var(--text-muted);width:18px;height:18px;display:inline-flex;">${icon("chevronRight")}</span>
+          </button>
+
+          <button type="button" class="settings-row" data-action="open-login">
+            <div class="settings-row-left">
+              <span class="settings-icon">${icon("users")}</span>
+              <div>
+                <div class="settings-title">Switch Player / Log In</div>
+                <div class="settings-desc">Log in with a different name & mobile</div>
+              </div>
+            </div>
+            <span style="color:var(--text-muted);width:18px;height:18px;display:inline-flex;">${icon("chevronRight")}</span>
+          </button>
+
+          <button type="button" class="settings-row" data-action="confirm-sign-out">
+            <div class="settings-row-left">
+              <span class="settings-icon settings-icon--danger">${icon("logout")}</span>
+              <div>
+                <div class="settings-title settings-title--danger">Sign Out</div>
+                <div class="settings-desc">Clear active local session state</div>
+              </div>
+            </div>
+            <span style="color:var(--text-muted);width:18px;height:18px;display:inline-flex;">${icon("chevronRight")}</span>
+          </button>
+        </section>
+      </div>
+    `;
+  }
+
+  /* ========================================================================
+     Master Render
+     ======================================================================== */
+  function renderLoginView() {
+    const mem = loadRememberedLogin();
+    const defaultName = mem.name || "";
+    const defaultMobile = mem.mobile || "";
+    const checked = mem.rememberMe !== false;
+
+    return `
+      <div class="login-screen">
+        <div class="surface-card login-card">
+          <div class="login-brand">
+            <div class="brand-lockup">
+              <span class="brand-crest">${crestSvg()}</span>
+              <span class="brand-text">
+                <span class="brand-wordmark">AADA <span class="brand-accent">VA</span></span>
+                <span class="brand-sub">Triplicane, Chennai</span>
+              </span>
+            </div>
+            <button type="button" class="icon-btn" data-action="toggle-theme" aria-label="Switch theme">
+              ${icon(currentTheme === "dark" ? "sun" : "moon")}
+            </button>
+          </div>
+
+          <div>
+            <h1 class="login-title">Player Sign In</h1>
+            <p class="form-hint" style="margin-top:4px;">Enter your name and mobile number. We remember you on this device and record both when you join a game.</p>
+          </div>
+
+          <form id="login-form" novalidate style="display:flex;flex-direction:column;gap:12px;">
+            <div class="form-group" style="margin-bottom:0">
+              <label for="login-name" class="form-label">Full Name<span class="required-star">*</span></label>
+              <input type="text" id="login-name" class="form-input" placeholder="e.g., Arjun Kumar" value="${escapeHtml(defaultName)}" autocomplete="name" />
+              <div class="form-error" id="err-login-name">Please enter your name.</div>
+            </div>
+
+            <div class="form-group" style="margin-bottom:0">
+              <label for="login-mobile" class="form-label">Mobile Number<span class="required-star">*</span></label>
+              <input type="tel" id="login-mobile" class="form-input tabular" inputmode="numeric" maxlength="14" placeholder="e.g., 98401 44512" value="${escapeHtml(defaultMobile)}" autocomplete="tel" />
+              <div class="form-error" id="err-login-mobile">Enter a valid 10-digit mobile number.</div>
+            </div>
+
+            <div class="toggle-row" style="min-height:38px;">
+              <div class="toggle-info">
+                <span class="toggle-title" style="font-size:13px;">Remember me</span>
+                <span class="toggle-desc">Save login on this device</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="login-remember" ${checked ? "checked" : ""} />
+                <span class="switch-slider"></span>
+              </label>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg btn-block">${icon("join")} Continue to Aada Va</button>
+            <button type="button" class="login-demo-link" data-action="quick-demo-login">Quick demo: Karthik Rajan · 98401 44512</button>
+          </form>
+        </div>
+      </div>
+    `;
+  }
+
+  function render() {
+    renderNav();
+    bottomNavEl.style.display = ui.view === "login" ? "none" : "";
+    if (ui.view === "login") {
+      appViewEl.innerHTML = renderLoginView();
+      mainContentEl.classList.remove("has-sticky-bar");
+      return;
+    }
+    let html = "";
+    switch (ui.view) {
+      case "explore":
+        html = renderExplore();
+        break;
+      case "detail":
+        html = renderDetail();
+        break;
+      case "host":
+        html = renderHostForm();
+        break;
+      case "my-sessions":
+        html = renderMySessions();
+        break;
+      case "manage":
+        html = renderManage();
+        break;
+      case "profile":
+        html = renderProfile();
+        break;
+      default:
+        html = renderExplore();
+    }
+    appViewEl.innerHTML = html;
+    mainContentEl.classList.toggle("has-sticky-bar", ui.view === "detail");
+    if (ui.view === "host" && ui.timePickerOpen) {
+      bindWheelScrollListeners();
+      window.requestAnimationFrame(() => {
+        scrollWheelToSelected("wheel-hour", false);
+        scrollWheelToSelected("wheel-min", false);
+        scrollWheelToSelected("wheel-mer", false);
+      });
+    }
+  }
+
+  /* ========================================================================
+     Modal / Bottom Sheet Helpers
+     ======================================================================== */
+  function closeModal() {
+    modalRootEl.classList.remove("is-open");
+    modalRootEl.setAttribute("aria-hidden", "true");
+    modalRootEl.innerHTML = "";
+  }
+
+  function openModal(innerHtml) {
+    modalRootEl.innerHTML = `<div class="modal-backdrop" data-action="close-modal"></div>${innerHtml}`;
+    modalRootEl.classList.add("is-open");
+    modalRootEl.setAttribute("aria-hidden", "false");
+  }
+
+  function openConfirmDialog({ tone = "danger", title, body, confirmLabel, onConfirm }) {
+    const iconHtml = tone === "warning" ? icon("alert") : tone === "success" ? icon("check") : icon("alert");
+    openModal(`
+      <div class="center-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-dialog-title">
+        <div class="dialog-icon dialog-icon--${tone}">${iconHtml}</div>
+        <h3 class="dialog-title" id="confirm-dialog-title">${escapeHtml(title)}</h3>
+        <p class="dialog-body">${body}</p>
+        <div class="dialog-actions-row">
+          <button type="button" class="btn btn-secondary" data-action="close-modal">Cancel</button>
+          <button type="button" class="btn ${tone === "danger" ? "btn-danger" : "btn-primary"}" id="confirm-ok-btn">${escapeHtml(confirmLabel)}</button>
+        </div>
+      </div>
+    `);
+    document.getElementById("confirm-ok-btn").addEventListener("click", () => {
+      closeModal();
+      onConfirm();
+    });
+  }
+
+  function openHostSuccessModal(session, isEditing) {
+    openModal(`
+      <div class="center-dialog" role="dialog" aria-modal="true">
+        <div class="dialog-icon dialog-icon--success">${icon("check")}</div>
+        <h3 class="dialog-title">${isEditing ? "Changes Saved!" : "Session Published!"}</h3>
+        <p class="dialog-body"><strong>${escapeHtml(session.title)}</strong> at ${escapeHtml(session.venueName)} is ready for players in Triplicane.</p>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-primary btn-block" id="suc-view-btn">View Session</button>
+          <button type="button" class="btn btn-accent-soft btn-block" id="suc-manage-btn">Manage</button>
+          <button type="button" class="btn btn-secondary btn-block" id="suc-another-btn">Create Another</button>
+        </div>
+      </div>
+    `);
+    document.getElementById("suc-view-btn").addEventListener("click", () => {
+      closeModal();
+      navigateTo("detail", { sessionId: session.id, backTarget: "explore" });
+    });
+    document.getElementById("suc-manage-btn").addEventListener("click", () => {
+      closeModal();
+      navigateTo("manage", { sessionId: session.id });
+    });
+    document.getElementById("suc-another-btn").addEventListener("click", () => {
+      closeModal();
+      navigateTo("host");
+    });
+  }
+
+  /* ========================================================================
+     Join Session Bottom Sheet (STRICT Cash/UPI Isolation Rules)
+     ======================================================================== */
+  function openJoinSheet(sessionId, mode = "join") {
+    const session = getSessionById(sessionId);
+    if (!session) {
+      openModal(`
+        <div class="bottom-sheet" role="dialog" aria-modal="true">
+          <div class="sheet-handle"></div>
+          ${renderEmptyState({
+            iconName: "alert",
+            tone: "warning",
+            compact: true,
+            title: "Session unavailable",
+            desc: "This game couldn't be loaded or was removed.",
+            actionsHtml: `<button type="button" class="btn btn-primary" data-action="close-modal">Close</button>`,
+          })}
+        </div>
+      `);
+      return;
+    }
+    if (mode === "join" && session.participants.length >= session.capacity && !isJoined(session) && !isHost(session)) {
+      openModal(`
+        <div class="bottom-sheet" role="dialog" aria-modal="true">
+          <div class="sheet-handle"></div>
+          ${renderEmptyState({
+            iconName: "alert",
+            tone: "warning",
+            compact: true,
+            title: "No slots available",
+            desc: "All spots for this session are filled. Explore other upcoming games nearby.",
+            actionsHtml: `
+              <button type="button" class="btn btn-secondary" data-action="close-modal">Close</button>
+              <button type="button" class="btn btn-primary" data-nav="explore">Explore Games</button>
+            `,
+          })}
+        </div>
+      `);
+      return;
+    }
+    const cpp = getCostPerPlayer(session);
+    const hasUpi = Boolean(session.upiId || session.upiMobile || session.qrDataUrl);
+
+    if (mode === "pass") {
+      const me = session.participants.find((p) => p.userId === state.profile.id);
+      const isCashPass = me && me.method === "cash";
+      openModal(`
+        <div class="bottom-sheet" role="dialog" aria-modal="true" aria-label="Session pass">
+          <div class="sheet-handle"></div>
+          <div class="sheet-header">
+            <div>
+              <div class="sheet-title">You're on the roster</div>
+              <div class="sheet-subtitle">${escapeHtml(session.title)} · ${escapeHtml(session.venueName)}</div>
+            </div>
+            <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close" style="width:40px;height:40px;">${icon("close")}</button>
+          </div>
+          <div class="surface-card" style="padding:14px;margin-bottom:14px;display:flex;flex-direction:column;gap:8px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="form-hint">Player</span>
+              <strong>${escapeHtml((me && me.name) || state.profile.name)}</strong>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="form-hint">When</span>
+              <strong class="tabular">${escapeHtml(formatDateLabel(session.date))} · ${escapeHtml(formatTime12(session.startTime))}</strong>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="form-hint">Share</span>
+              <strong class="tabular" style="color:var(--accent);">${formatCurrency(cpp)}</strong>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span class="form-hint">Status</span>
+              ${getPaymentStatusBadgeHtml((me && me.paymentStatus) || (isCashPass ? "cash" : "pending"))}
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary btn-block" data-action="close-modal">Done</button>
+        </div>
+      `);
+      return;
+    }
+
+    let selectedMethod = hasUpi ? "upi" : "cash";
+    const mem = loadRememberedLogin();
+    let playerName = state.profile.signedOut ? (mem.name || "") : (state.profile.name || mem.name || "");
+    let playerMobile = state.profile.signedOut ? (mem.mobile || "") : (state.profile.mobile || mem.mobile || "");
+
+    function renderPaymentPanel() {
+      // STRICT RULE: If Cash is selected, NEVER render any UPI ID, UPI mobile, or QR code.
+      if (selectedMethod === "cash") {
+        return `
+          <div class="cash-box" id="join-cash-panel">
+            ${icon("cash")}
+            <div>
+              <div class="cash-box-title">Pay ${formatCurrency(cpp)} in Cash</div>
+              <div class="cash-box-desc">Bring exact cash and pay the host (${escapeHtml(session.hostName)}) directly at ${escapeHtml(session.venueName)} before kickoff.</div>
+            </div>
+          </div>
+        `;
+      }
+
+      const hasAnyUpi = Boolean(session.upiId || session.upiMobile || session.qrDataUrl);
+      if (!hasAnyUpi) {
+        return `
+          <div class="notice-banner" style="margin-bottom:12px;">
+            <div class="notice-banner-left">
+              ${icon("alert")}
+              <span>Host hasn't added UPI details yet — confirm to join and settle directly with ${escapeHtml(session.hostName)}.</span>
+            </div>
+          </div>
+        `;
+      }
+
+      const qrHtml = session.qrDataUrl
+        ? `<img src="${session.qrDataUrl}" alt="Host UPI QR code" />`
+        : generateQrSvg(`${session.id}-${session.upiId || session.hostName}`);
+
+      return `
+        <div class="upi-box" id="join-upi-panel">
+          <div class="upi-qr-center">
+            <div class="upi-qr-frame">${qrHtml}</div>
+          </div>
+          ${
+            session.upiId
+              ? `
+            <div class="copy-row">
+              <div class="copy-row-meta">
+                <div class="copy-row-label">UPI ID</div>
+                <div class="copy-row-val">${escapeHtml(session.upiId)}</div>
+              </div>
+              <button type="button" class="copy-btn" data-copy-val="${escapeHtml(session.upiId)}" data-copy-label="UPI ID">${icon("copy")} Copy</button>
+            </div>
+          `
+              : ""
+          }
+          ${
+            session.upiMobile
+              ? `
+            <div class="copy-row">
+              <div class="copy-row-meta">
+                <div class="copy-row-label">UPI-linked Mobile</div>
+                <div class="copy-row-val">${escapeHtml(session.upiMobile)}</div>
+              </div>
+              <button type="button" class="copy-btn" data-copy-val="${escapeHtml(session.upiMobile)}" data-copy-label="Mobile number">${icon("copy")} Copy</button>
+            </div>
+          `
+              : ""
+          }
+        </div>
+      `;
+    }
+
+    function renderSheetContent() {
+      const methodsHtml = session.allowCash
+        ? `
+          <div class="pay-method-grid">
+            <button type="button" class="pay-method-btn ${selectedMethod === "upi" ? "is-selected" : ""}" data-pay-method="upi">
+              ${icon("upi")} Pay via UPI
+            </button>
+            <button type="button" class="pay-method-btn ${selectedMethod === "cash" ? "is-selected" : ""}" data-pay-method="cash">
+              ${icon("cash")} Pay in Cash
+            </button>
+          </div>
+        `
+        : `
+          <div class="pay-method-grid pay-method-grid--single">
+            <button type="button" class="pay-method-btn is-selected" data-pay-method="upi">
+              ${icon("upi")} Pay via UPI (UPI Only)
+            </button>
+          </div>
+        `;
+
+      openModal(`
+        <div class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="join-sheet-title">
+          <div class="sheet-handle"></div>
+          <div class="sheet-header">
+            <div>
+              <h2 class="sheet-title" id="join-sheet-title">Join ${escapeHtml(session.title)}</h2>
+              <div class="sheet-subtitle tabular">${escapeHtml(formatDateLabel(session.date))} · ${formatCurrency(cpp)} per player</div>
+            </div>
+            <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close" style="width:40px;height:40px;">${icon("close")}</button>
+          </div>
+
+          <!-- Name & Mobile (auto-filled from login memory & recorded in roster) -->
+          <div class="join-fields-row">
+            <div class="form-group" style="margin-bottom:0">
+              <label for="join-player-name" class="form-label">Name<span class="required-star">*</span></label>
+              <input type="text" id="join-player-name" class="form-input" placeholder="Your name" value="${escapeHtml(playerName)}" autocomplete="name" />
+              <div class="form-error" id="join-name-err">Enter your name.</div>
+            </div>
+            <div class="form-group" style="margin-bottom:0">
+              <label for="join-player-mobile" class="form-label">Mobile<span class="required-star">*</span></label>
+              <input type="tel" id="join-player-mobile" class="form-input tabular" inputmode="numeric" maxlength="14" placeholder="98401 44512" value="${escapeHtml(playerMobile)}" autocomplete="tel" />
+              <div class="form-error" id="join-mobile-err">10 digits required.</div>
+            </div>
+          </div>
+
+          ${methodsHtml}
+          <div id="join-payment-panel">${renderPaymentPanel()}</div>
+
+          <button type="button" class="btn btn-primary btn-lg btn-block" id="confirm-join-btn">${icon("check")} Confirm & Join · ${formatCurrency(cpp)}</button>
+        </div>
+      `);
+
+      const nameInput = document.getElementById("join-player-name");
+      const mobileInput = document.getElementById("join-player-mobile");
+      nameInput.addEventListener("input", (e) => {
+        playerName = e.target.value;
+        document.getElementById("join-name-err").classList.remove("is-visible");
+        nameInput.classList.remove("is-invalid");
+      });
+      mobileInput.addEventListener("input", (e) => {
+        playerMobile = e.target.value;
+        document.getElementById("join-mobile-err").classList.remove("is-visible");
+        mobileInput.classList.remove("is-invalid");
+      });
+
+      modalRootEl.querySelectorAll("[data-pay-method]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          selectedMethod = btn.getAttribute("data-pay-method");
+          modalRootEl.querySelectorAll("[data-pay-method]").forEach((b) => {
+            b.classList.toggle("is-selected", b.getAttribute("data-pay-method") === selectedMethod);
+          });
+          document.getElementById("join-payment-panel").innerHTML = renderPaymentPanel();
+          bindCopyButtons();
+        });
+      });
+
+      function bindCopyButtons() {
+        modalRootEl.querySelectorAll("[data-copy-val]").forEach((cbtn) => {
+          cbtn.addEventListener("click", () => {
+            copyText(cbtn.getAttribute("data-copy-val"), cbtn.getAttribute("data-copy-label"));
+          });
+        });
+      }
+      bindCopyButtons();
+
+      document.getElementById("confirm-join-btn").addEventListener("click", () => {
+        const cleanName = playerName.trim();
+        const digits = normalizeDigits(playerMobile);
+        let invalid = false;
+        if (!cleanName) {
+          nameInput.classList.add("is-invalid");
+          document.getElementById("join-name-err").classList.add("is-visible");
+          invalid = true;
+        }
+        if (digits.length !== 10) {
+          mobileInput.classList.add("is-invalid");
+          document.getElementById("join-mobile-err").classList.add("is-visible");
+          invalid = true;
+        }
+        if (invalid) {
+          (!cleanName ? nameInput : mobileInput).focus();
+          return;
+        }
+        const formattedMobile = formatPhone(digits);
+        const liveSession = getSessionById(session.id);
+        if (!liveSession) return;
+        if (liveSession.participants.length >= liveSession.capacity) {
+          showToast("Sorry, this session just filled up.", "error");
+          closeModal();
+          render();
+          return;
+        }
+
+        // Persist player identity into login memory
+        const joinUserId = getUserIdForMobile(digits);
+        state.profile.id = joinUserId;
+        state.profile.name = cleanName;
+        state.profile.mobile = formattedMobile;
+        state.profile.signedOut = false;
+        saveRememberedLogin(cleanName, formattedMobile, state.profile.rememberMe !== false);
+
+        const already = liveSession.participants.find(
+          (p) => p.userId === joinUserId || (p.mobile && normalizeDigits(p.mobile) === digits)
+        );
+        if (!already) {
+          liveSession.participants.push({
+            id: "p-" + Date.now(),
+            name: cleanName,
+            mobile: formattedMobile,
+            userId: joinUserId,
+            paymentStatus: selectedMethod === "cash" ? "cash" : "pending",
+            method: selectedMethod,
+          });
+        } else {
+          already.name = cleanName;
+          already.mobile = formattedMobile;
+        }
+        saveState(state);
+
+        render();
+        showToast("You're on the roster!", "success");
+
+        // Confirmation view inside bottom sheet
+        openModal(`
+          <div class="bottom-sheet" role="dialog" aria-modal="true">
+            <div class="sheet-handle"></div>
+            <div class="join-success-view">
+              <div class="dialog-icon dialog-icon--success">${icon("check")}</div>
+              <h2 class="dialog-title">You're on the roster!</h2>
+              <p class="dialog-body">See you at <strong>${escapeHtml(liveSession.venueName)}</strong> on ${escapeHtml(formatDateLabel(liveSession.date))} at ${escapeHtml(formatTime12(liveSession.startTime))}. Payment status: <strong>${selectedMethod === "cash" ? "Cash" : "Pending"}</strong>.</p>
+              <div class="dialog-actions-row">
+                <button type="button" class="btn btn-secondary" id="joined-mysess-btn">My Sessions</button>
+                <button type="button" class="btn btn-primary" data-action="close-modal">Done</button>
+              </div>
+            </div>
+          </div>
+        `);
+        document.getElementById("joined-mysess-btn").addEventListener("click", () => {
+          closeModal();
+          navigateTo("my-sessions");
+        });
+      });
+    }
+
+    renderSheetContent();
+  }
+
+  /* ========================================================================
+     Edit Profile & Default UPI Modal
+     ======================================================================== */
+  function openEditProfileModal() {
+    const p = state.profile;
+    openModal(`
+      <div class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="edit-prof-title">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <div>
+            <h2 class="sheet-title" id="edit-prof-title">Edit Profile & Default UPI</h2>
+            <div class="sheet-subtitle">Saved locally on this device</div>
+          </div>
+          <button type="button" class="icon-btn" data-action="close-modal" aria-label="Close" style="width:40px;height:40px;">${icon("close")}</button>
+        </div>
+        <form id="edit-profile-form">
+          <div class="form-group">
+            <label for="prof-name" class="form-label">Name<span class="required-star">*</span></label>
+            <input type="text" id="prof-name" class="form-input" value="${escapeHtml(p.name)}" required />
+          </div>
+          <div class="form-group">
+            <label for="prof-mobile" class="form-label">Mobile Number<span class="required-star">*</span></label>
+            <input type="tel" id="prof-mobile" class="form-input tabular" inputmode="numeric" maxlength="14" placeholder="98401 44512" value="${escapeHtml(p.mobile || "")}" required />
+          </div>
+          <div class="form-group">
+            <label for="prof-neighborhood" class="form-label">Neighborhood</label>
+            <input type="text" id="prof-neighborhood" class="form-input" value="${escapeHtml(p.neighborhood)}" />
+          </div>
+          <div class="form-group">
+            <label for="prof-upi" class="form-label">Default UPI ID</label>
+            <input type="text" id="prof-upi" class="form-input" placeholder="e.g., name@okaxis" value="${escapeHtml(p.upiId)}" />
+          </div>
+          <div class="form-group">
+            <label for="prof-upi-mobile" class="form-label">Default UPI-linked Mobile</label>
+            <input type="tel" id="prof-upi-mobile" class="form-input tabular" placeholder="e.g., 98401 44512" value="${escapeHtml(p.upiMobile)}" />
+          </div>
+          <button type="submit" class="btn btn-primary btn-lg btn-block">Save Profile</button>
+        </form>
+      </div>
+    `);
+
+    document.getElementById("edit-profile-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const nameVal = document.getElementById("prof-name").value.trim();
+      const mobDigits = normalizeDigits(document.getElementById("prof-mobile").value);
+      if (!nameVal) {
+        showToast("Name cannot be empty", "error");
+        return;
+      }
+      if (mobDigits.length !== 10) {
+        showToast("Enter a valid 10-digit mobile number", "error");
+        return;
+      }
+      const mobFormatted = formatPhone(mobDigits);
+      state.profile.name = nameVal;
+      state.profile.mobile = mobFormatted;
+      state.profile.id = getUserIdForMobile(mobDigits);
+      state.profile.neighborhood = document.getElementById("prof-neighborhood").value.trim() || "Triplicane, Chennai";
+      state.profile.upiId = document.getElementById("prof-upi").value.trim();
+      state.profile.upiMobile = document.getElementById("prof-upi-mobile").value.trim();
+      saveRememberedLogin(nameVal, mobFormatted, state.profile.rememberMe !== false);
+      state.sessions.forEach((s) => {
+        if (s.hostId === state.profile.id) {
+          s.hostName = nameVal;
+          const hostParticipant = s.participants.find((pt) => pt.isHost);
+          if (hostParticipant) hostParticipant.name = nameVal;
+        }
+      });
+      saveState(state);
+      closeModal();
+      render();
+      showToast("Profile updated", "success");
+    });
+  }
+
+  /* ========================================================================
+     Destructive Action Confirmations
+     ======================================================================== */
+  function confirmCancelSession(id) {
+    const session = getSessionById(id);
+    if (!session) return;
+    openConfirmDialog({
+      tone: "danger",
+      title: "Cancel this session?",
+      body: `<strong>${escapeHtml(session.title)}</strong> will be marked as Cancelled and moved to Previous Sessions.`,
+      confirmLabel: "Cancel Session",
+      onConfirm: () => {
+        session.status = "cancelled";
+        saveState(state);
+        render();
+        showToast("Session cancelled", "info");
+      },
+    });
+  }
+
+  function confirmCloseSession(id) {
+    const session = getSessionById(id);
+    if (!session) return;
+    // STRICT RULE: Must clearly explain it does NOT auto-mark Pending/Cash as Paid
+    openConfirmDialog({
+      tone: "warning",
+      title: "Close & archive session?",
+      body: `Closing archives <strong>${escapeHtml(session.title)}</strong> in Previous Sessions. <strong>Outstanding Pending or Cash payments will NOT be automatically marked as Paid</strong> — you can still update player payment statuses manually after archiving.`,
+      confirmLabel: "Close & Archive",
+      onConfirm: () => {
+        session.status = "archived";
+        saveState(state);
+        render();
+        showToast("Session archived — payment statuses unchanged", "success");
+      },
+    });
+  }
+
+  /* ========================================================================
+     Global Delegated Event Listeners
+     ======================================================================== */
+  document.addEventListener("click", (e) => {
+    // 1. Outside click closes venue dropdown and date picker popover automatically
+    if (ui.venueDropdownOpen && !e.target.closest("#venue-combo")) {
+      ui.venueDropdownOpen = false;
+      const dd = document.getElementById("venue-dropdown");
+      if (dd) dd.classList.remove("is-open");
+    }
+    if (ui.datePickerOpen && !e.target.closest("#date-picker-wrap")) {
+      ui.datePickerOpen = false;
+      refreshDatePopover();
+    }
+    if (ui.timePickerOpen && !e.target.closest("#time-picker-wrap")) {
+      ui.timePickerOpen = false;
+      refreshTimePopover();
+    }
+
+    // 2. Nav button
+    const navBtn = e.target.closest("[data-nav]");
+    if (navBtn) {
+      e.preventDefault();
+      if (modalRootEl.classList.contains("is-open")) closeModal();
+      navigateTo(navBtn.getAttribute("data-nav"));
+      return;
+    }
+
+    // 3. Action dispatcher
+    const actEl = e.target.closest("[data-action]");
+    if (!actEl) return;
+    const action = actEl.getAttribute("data-action");
+    const id = actEl.getAttribute("data-id");
+
+    switch (action) {
+      case "retry-load":
+        isOffline = typeof navigator !== "undefined" ? !navigator.onLine : false;
+        try {
+          state = loadState();
+          loadError = false;
+          showToast(isOffline ? "Still offline — showing saved data" : "Games refreshed", isOffline ? "warning" : "success");
+        } catch (err) {
+          loadError = true;
+          showToast("Couldn't reload data", "error");
+        }
+        render();
+        break;
+
+      case "close-modal":
+        closeModal();
+        break;
+
+      case "toggle-theme":
+        currentTheme = applyTheme(currentTheme === "dark" ? "light" : "dark");
+        render();
+        showToast(currentTheme === "dark" ? "Baroworks dark theme enabled" : "Modern Minimal light theme enabled", "info");
+        break;
+
+      case "toggle-search":
+        ui.searchOpen = !ui.searchOpen;
+        render();
+        if (ui.searchOpen) {
+          window.setTimeout(() => {
+            const inp = document.getElementById("explore-search-input");
+            if (inp) inp.focus();
+          }, 40);
+        }
+        break;
+
+      case "clear-search":
+        ui.searchQuery = "";
+        render();
+        break;
+
+      case "filter-sport":
+        ui.selectedSport = actEl.getAttribute("data-sport") || "all";
+        render();
+        break;
+
+      case "reset-filters":
+        ui.selectedSport = "all";
+        ui.searchQuery = "";
+        ui.searchOpen = false;
+        render();
+        break;
+
+      case "open-detail":
+        navigateTo("detail", {
+          sessionId: id,
+          backTarget: actEl.getAttribute("data-back") || (ui.view === "my-sessions" ? "my-sessions" : ui.view === "profile" ? "profile" : "explore"),
+        });
+        break;
+
+      case "go-back":
+        navigateTo(ui.backTarget || "explore");
+        break;
+
+      case "go-manage-back":
+        navigateTo("my-sessions");
+        break;
+
+      case "open-manage":
+        navigateTo("manage", { sessionId: id });
+        break;
+
+      case "edit-session":
+        navigateTo("host", { editSessionId: id });
+        break;
+
+      case "cancel-edit":
+        navigateTo(ui.activeSessionId ? "manage" : "my-sessions", { sessionId: ui.activeSessionId });
+        break;
+
+      case "quick-join":
+      case "open-join":
+        openJoinSheet(id, "join");
+        break;
+
+      case "open-pass":
+        openJoinSheet(id, "pass");
+        break;
+
+      case "pick-sport":
+        if (ui.hostForm) {
+          ui.hostForm.sport = actEl.getAttribute("data-sport");
+          appViewEl.querySelectorAll(".sport-option").forEach((b) => {
+            b.classList.toggle("is-selected", b.getAttribute("data-sport") === ui.hostForm.sport);
+          });
+        }
+        break;
+
+      case "toggle-date-picker":
+        if (ui.timePickerOpen) {
+          ui.timePickerOpen = false;
+          refreshTimePopover();
+        }
+        if (!ui.datePickerOpen) {
+          const curIso = (ui.hostForm && ui.hostForm.date) || "";
+          const pts = curIso.split("-").map(Number);
+          const base = pts.length === 3 && pts[0] ? new Date(pts[0], pts[1] - 1, pts[2]) : new Date();
+          ui.dpYear = base.getFullYear();
+          ui.dpMonth = base.getMonth();
+        }
+        ui.datePickerOpen = !ui.datePickerOpen;
+        refreshDatePopover();
+        break;
+
+      case "dp-prev":
+        if (ui.dpMonth === 0) {
+          ui.dpMonth = 11;
+          ui.dpYear -= 1;
+        } else {
+          ui.dpMonth -= 1;
+        }
+        refreshDatePopover();
+        break;
+
+      case "dp-next":
+        if (ui.dpMonth === 11) {
+          ui.dpMonth = 0;
+          ui.dpYear += 1;
+        } else {
+          ui.dpMonth += 1;
+        }
+        refreshDatePopover();
+        break;
+
+      case "dp-today": {
+        const todayIso = toIsoDate(new Date());
+        if (ui.hostForm) ui.hostForm.date = todayIso;
+        const hiddenEl = document.getElementById("host-date");
+        if (hiddenEl) hiddenEl.value = todayIso;
+        const txtEl = document.getElementById("date-trigger-text");
+        if (txtEl) {
+          txtEl.textContent = formatLongDate(todayIso);
+          txtEl.classList.remove("is-placeholder");
+        }
+        const errEl = document.getElementById("err-date");
+        if (errEl) errEl.classList.remove("is-visible");
+        const trigEl = document.getElementById("date-picker-trigger");
+        if (trigEl) trigEl.classList.remove("is-invalid");
+        ui.datePickerOpen = false;
+        refreshDatePopover();
+        break;
+      }
+
+      case "dp-select": {
+        const pickedIso = actEl.getAttribute("data-date");
+        if (pickedIso && ui.hostForm) {
+          ui.hostForm.date = pickedIso;
+          const hiddenEl = document.getElementById("host-date");
+          if (hiddenEl) hiddenEl.value = pickedIso;
+          const txtEl = document.getElementById("date-trigger-text");
+          if (txtEl) {
+            txtEl.textContent = formatLongDate(pickedIso);
+            txtEl.classList.remove("is-placeholder");
+          }
+          const errEl = document.getElementById("err-date");
+          if (errEl) errEl.classList.remove("is-visible");
+          const trigEl = document.getElementById("date-picker-trigger");
+          if (trigEl) trigEl.classList.remove("is-invalid");
+        }
+        ui.datePickerOpen = false;
+        refreshDatePopover();
+        break;
+      }
+
+      case "toggle-time-picker":
+        if (ui.datePickerOpen) {
+          ui.datePickerOpen = false;
+          refreshDatePopover();
+        }
+        ui.timePickerOpen = !ui.timePickerOpen;
+        refreshTimePopover();
+        break;
+
+      case "tp-close":
+        ui.timePickerOpen = false;
+        refreshTimePopover();
+        break;
+
+      case "wheel-pick": {
+        if (!ui.hostForm) break;
+        const wType = actEl.getAttribute("data-wheel");
+        const val = actEl.getAttribute("data-val");
+        const parts = parseTime24ToParts(ui.hostForm.startTime);
+        if (wType === "hour") parts.hour12 = Number(val);
+        else if (wType === "min") parts.minute = Number(val);
+        else if (wType === "mer") parts.meridiem = val;
+        ui.hostForm.startTime = partsToTime24(parts.hour12, parts.minute, parts.meridiem);
+        const colId = wType === "hour" ? "wheel-hour" : wType === "min" ? "wheel-min" : "wheel-mer";
+        const col = document.getElementById(colId);
+        if (col) {
+          col.querySelectorAll(".wheel-item").forEach((it) => {
+            it.classList.toggle("is-selected", it.getAttribute("data-val") === val);
+          });
+          scrollWheelToSelected(colId, true);
+        }
+        updateSlotSummaryUi();
+        break;
+      }
+
+      case "pick-duration": {
+        const mins = Number(actEl.getAttribute("data-mins")) || 90;
+        if (ui.hostForm) {
+          ui.hostForm.durationMins = mins;
+          appViewEl.querySelectorAll(".duration-pill").forEach((b) => {
+            b.classList.toggle("is-selected", Number(b.getAttribute("data-mins")) === mins);
+          });
+          updateSlotSummaryUi();
+        }
+        break;
+      }
+
+      case "dp-close":
+        ui.datePickerOpen = false;
+        refreshDatePopover();
+        break;
+
+      case "close-venue-dropdown":
+        ui.venueDropdownOpen = false;
+        const dd = document.getElementById("venue-dropdown");
+        if (dd) dd.classList.remove("is-open");
+        break;
+
+      case "select-venue": {
+        const vid = actEl.getAttribute("data-venue-id");
+        const v = TRIPLICANE_VENUES.find((item) => item.id === vid);
+        if (v && ui.hostForm) {
+          ui.hostForm.venueLocation = v.address;
+          ui.hostForm.mapX = v.mapX;
+          ui.hostForm.mapY = v.mapY;
+          if (!ui.hostForm.venueName.trim()) {
+            ui.hostForm.venueName = v.name;
+            const vnEl = document.getElementById("host-venue-name");
+            if (vnEl) vnEl.value = v.name;
+          }
+          const locEl = document.getElementById("host-venue-location");
+          if (locEl) locEl.value = v.address;
+          ui.venueDropdownOpen = false;
+          const ddEl = document.getElementById("venue-dropdown");
+          if (ddEl) ddEl.classList.remove("is-open");
+          updateVerifyMapsLink();
+        }
+        break;
+      }
+
+      case "cap-dec":
+        if (ui.hostForm) {
+          ui.hostForm.capacity = Math.max(2, (Number(ui.hostForm.capacity) || 2) - 1);
+          const capEl = document.getElementById("host-capacity");
+          if (capEl) capEl.value = ui.hostForm.capacity;
+          updateCalcBannerLive();
+        }
+        break;
+
+      case "cap-inc":
+        if (ui.hostForm) {
+          ui.hostForm.capacity = Math.min(40, (Number(ui.hostForm.capacity) || 2) + 1);
+          const capEl = document.getElementById("host-capacity");
+          if (capEl) capEl.value = ui.hostForm.capacity;
+          updateCalcBannerLive();
+        }
+        break;
+
+      case "confirm-remove-qr":
+        openConfirmDialog({
+          tone: "danger",
+          title: "Remove QR code?",
+          body: "Players paying via UPI will see a clean auto-generated Aada Va QR code instead.",
+          confirmLabel: "Remove QR",
+          onConfirm: () => {
+            if (ui.hostForm) ui.hostForm.qrDataUrl = "";
+            render();
+            showToast("QR image removed", "info");
+          },
+        });
+        break;
+
+      case "toggle-prev-accordion":
+        ui.prevExpanded = !ui.prevExpanded;
+        render();
+        break;
+
+      case "confirm-cancel":
+        confirmCancelSession(id);
+        break;
+
+      case "confirm-close":
+        confirmCloseSession(id);
+        break;
+
+      case "manage-filter":
+        ui.manageFilter = actEl.getAttribute("data-filter") || "all";
+        render();
+        break;
+
+      case "set-pay-status": {
+        const s = getSessionById(id);
+        const pid = actEl.getAttribute("data-pid");
+        const nextStatus = actEl.getAttribute("data-status");
+        if (s && pid && nextStatus) {
+          const player = s.participants.find((p) => p.id === pid);
+          if (player) {
+            player.paymentStatus = nextStatus;
+            saveState(state);
+            render();
+          }
+        }
+        break;
+      }
+
+      case "profile-tab":
+        ui.profileTab = actEl.getAttribute("data-tab") || "hosted";
+        render();
+        break;
+
+      case "open-edit-profile":
+        openEditProfileModal();
+        break;
+
+      case "confirm-reset-data":
+        openConfirmDialog({
+          tone: "warning",
+          title: "Reset sample data?",
+          body: "This restores the original Aada Va sample sessions and profile settings. Any custom sessions you added will be replaced.",
+          confirmLabel: "Reset Data",
+          onConfirm: () => {
+            state = {
+              profile: getDefaultProfile(),
+              sessions: buildSeedSessions(),
+            };
+            saveState(state);
+            ui.prevExpanded = false;
+            ui.selectedSport = "all";
+            ui.searchQuery = "";
+            render();
+            showToast("Sample data restored", "success");
+          },
+        });
+        break;
+
+      case "confirm-sign-out":
+        openConfirmDialog({
+          tone: "danger",
+          title: "Sign out?",
+          body: "Your games stay saved locally. You can sign back in anytime with your name and mobile number.",
+          confirmLabel: "Sign Out",
+          onConfirm: () => {
+            if (state.profile.rememberMe !== false) {
+              saveRememberedLogin(state.profile.name, state.profile.mobile, true);
+            }
+            state.profile.signedOut = true;
+            saveState(state);
+            ui.view = "login";
+            render();
+            showToast("Signed out — login remembered", "info");
+          },
+        });
+        break;
+
+      case "open-login":
+        ui.view = "login";
+        render();
+        window.scrollTo({ top: 0, behavior: "instant" });
+        break;
+
+      case "quick-demo-login": {
+        const def = getDefaultProfile();
+        state.profile = { ...state.profile, ...def, signedOut: false };
+        saveRememberedLogin(def.name, def.mobile, true);
+        saveState(state);
+        ui.view = "explore";
+        render();
+        showToast(`Signed in as ${def.name}`, "success");
+        break;
+      }
+
+      case "sign-back-in":
+        state.profile.signedOut = false;
+        saveState(state);
+        render();
+        showToast(`Welcome back, ${state.profile.name.split(" ")[0]}!`, "success");
+        break;
+    }
+  });
+
+  /* Click anywhere on date/time inputs opens native picker via showPicker() */
+  document.addEventListener("click", (e) => {
+    const inp = e.target.closest('input[data-native-picker="true"]');
+    if (inp && typeof inp.showPicker === "function") {
+      try {
+        inp.showPicker();
+      } catch (err) {
+        // Safely ignore if browser restricts showPicker
+      }
+    }
+  });
+
+  /* Escape closes venue dropdown, date picker popover, or modal */
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (modalRootEl.classList.contains("is-open")) {
+        closeModal();
+      } else if (ui.timePickerOpen) {
+        ui.timePickerOpen = false;
+        refreshTimePopover();
+      } else if (ui.datePickerOpen) {
+        ui.datePickerOpen = false;
+        refreshDatePopover();
+      } else if (ui.venueDropdownOpen) {
+        ui.venueDropdownOpen = false;
+        const dd = document.getElementById("venue-dropdown");
+        if (dd) dd.classList.remove("is-open");
+      }
+    }
+  });
+
+  /* Focus opens venue dropdown */
+  document.addEventListener("focusin", (e) => {
+    if (e.target.id === "host-venue-location") {
+      ui.venueDropdownOpen = true;
+      const dd = document.getElementById("venue-dropdown");
+      if (dd) dd.classList.add("is-open");
+    }
+  });
+
+  /* Input delegation for search + live host form syncing */
+  document.addEventListener("input", (e) => {
+    const target = e.target;
+
+    if (target.id === "explore-search-input") {
+      ui.searchQuery = target.value;
+      // Preserve input focus while updating filtered grid & clear button
+      const cursor = target.selectionStart;
+      render();
+      const refocused = document.getElementById("explore-search-input");
+      if (refocused) {
+        refocused.focus();
+        try {
+          refocused.setSelectionRange(cursor, cursor);
+        } catch (err) {}
+      }
+      return;
+    }
+
+    if (!ui.hostForm) return;
+
+    if (target.id === "host-venue-name") {
+      ui.hostForm.venueName = target.value;
+      updateVerifyMapsLink();
+    } else if (target.id === "host-venue-location") {
+      ui.hostForm.venueLocation = target.value;
+      ui.venueDropdownOpen = true;
+      const dd = document.getElementById("venue-dropdown");
+      const list = document.getElementById("venue-dropdown-list");
+      if (dd) dd.classList.add("is-open");
+      if (list) list.innerHTML = renderVenueDropdownList(target.value);
+      updateVerifyMapsLink();
+    } else if (target.id === "host-date") {
+      ui.hostForm.date = target.value;
+    } else if (target.id === "host-start-time") {
+      ui.hostForm.startTime = target.value;
+    } else if (target.id === "host-end-time") {
+      ui.hostForm.endTime = target.value;
+    } else if (target.id === "host-total-cost") {
+      ui.hostForm.totalCost = target.value;
+      updateCalcBannerLive();
+    } else if (target.id === "host-capacity") {
+      ui.hostForm.capacity = parseInt(target.value, 10) || 2;
+      updateCalcBannerLive();
+    } else if (target.id === "host-upi-id") {
+      ui.hostForm.upiId = target.value;
+    } else if (target.id === "host-upi-mobile") {
+      ui.hostForm.upiMobile = target.value;
+    }
+  });
+
+  /* Change delegation for toggles & QR file upload */
+  document.addEventListener("change", (e) => {
+    const target = e.target;
+
+    if (target.id === "host-allow-cash" && ui.hostForm) {
+      ui.hostForm.allowCash = target.checked;
+      return;
+    }
+
+    if (target.id === "pref-dark-theme") {
+      currentTheme = applyTheme(target.checked ? "dark" : "light");
+      render();
+      showToast(currentTheme === "dark" ? "Baroworks dark theme enabled" : "Modern Minimal light theme enabled", "info");
+      return;
+    }
+
+    if (target.id === "pref-reminders") {
+      state.profile.reminders = target.checked;
+      saveState(state);
+      showToast(target.checked ? "Session reminders enabled" : "Session reminders muted", "info");
+      return;
+    }
+
+    if (target.id === "pref-default-cash") {
+      state.profile.defaultCashAllowed = target.checked;
+      saveState(state);
+      showToast(target.checked ? "Cash allowed by default" : "UPI-only by default", "info");
+      return;
+    }
+
+    if (target.id === "qr-file-input" && target.files && target.files[0]) {
+      const file = target.files[0];
+      if (!file.type.startsWith("image/")) {
+        showToast("Please upload a valid image file", "error");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (ui.hostForm) {
+          ui.hostForm.qrDataUrl = String(reader.result || "");
+          render();
+          showToast("QR code uploaded", "success");
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  });
+
+  /* Login Form Submit (Name + Mobile Number with memory) */
+  document.addEventListener("submit", (e) => {
+    if (e.target.id !== "login-form") return;
+    e.preventDefault();
+    const nameEl = document.getElementById("login-name");
+    const mobEl = document.getElementById("login-mobile");
+    const remEl = document.getElementById("login-remember");
+    const nameErr = document.getElementById("err-login-name");
+    const mobErr = document.getElementById("err-login-mobile");
+
+    const cleanName = (nameEl && nameEl.value.trim()) || "";
+    const digits = normalizeDigits(mobEl && mobEl.value);
+    let invalid = false;
+
+    if (!cleanName) {
+      if (nameEl) nameEl.classList.add("is-invalid");
+      if (nameErr) nameErr.classList.add("is-visible");
+      invalid = true;
+    } else {
+      if (nameEl) nameEl.classList.remove("is-invalid");
+      if (nameErr) nameErr.classList.remove("is-visible");
+    }
+
+    if (digits.length !== 10) {
+      if (mobEl) mobEl.classList.add("is-invalid");
+      if (mobErr) mobErr.classList.add("is-visible");
+      invalid = true;
+    } else {
+      if (mobEl) mobEl.classList.remove("is-invalid");
+      if (mobErr) mobErr.classList.remove("is-visible");
+    }
+
+    if (invalid) return;
+
+    const formatted = formatPhone(digits);
+    const remember = remEl ? remEl.checked : true;
+    state.profile.id = getUserIdForMobile(digits);
+    state.profile.name = cleanName;
+    state.profile.mobile = formatted;
+    state.profile.rememberMe = remember;
+    state.profile.signedOut = false;
+    saveRememberedLogin(cleanName, formatted, remember);
+    saveState(state);
+    ui.view = "explore";
+    render();
+    window.scrollTo({ top: 0, behavior: "instant" });
+    showToast(`Welcome, ${cleanName.split(" ")[0]}!`, "success");
+  });
+
+  /* Host Form Submit */
+  document.addEventListener("submit", (e) => {
+    if (e.target.id !== "host-session-form") return;
+    e.preventDefault();
+    if (!ui.hostForm) return;
+
+    // Sync latest values from DOM just in case
+    const getVal = (sel) => {
+      const el = document.getElementById(sel);
+      return el ? el.value : "";
+    };
+    ui.hostForm.venueName = getVal("host-venue-name");
+    ui.hostForm.venueLocation = getVal("host-venue-location");
+    ui.hostForm.date = getVal("host-date");
+    ui.hostForm.startTime = getVal("host-start-time") || ui.hostForm.startTime;
+    ui.hostForm.endTime = addMinutesToTime24(ui.hostForm.startTime, ui.hostForm.durationMins || 90).endTime;
+    ui.hostForm.totalCost = getVal("host-total-cost");
+    ui.hostForm.capacity = parseInt(getVal("host-capacity"), 10);
+    ui.hostForm.upiId = getVal("host-upi-id");
+    ui.hostForm.upiMobile = getVal("host-upi-mobile");
+    const cashEl = document.getElementById("host-allow-cash");
+    if (cashEl) ui.hostForm.allowCash = cashEl.checked;
+
+    const errors = validateHostForm(ui.hostForm);
+    ui.hostForm.errors = errors;
+    if (Object.keys(errors).length > 0) {
+      render();
+      showToast("Please fix the highlighted fields", "error");
+      return;
+    }
+
+    const d = ui.hostForm;
+    const isEditing = Boolean(ui.editingSessionId);
+
+    // Match map coordinates if venue matches a Triplicane preset
+    let mapX = d.mapX || 210;
+    let mapY = d.mapY || 110;
+    const preset = TRIPLICANE_VENUES.find(
+      (v) =>
+        v.name.toLowerCase() === d.venueName.trim().toLowerCase() ||
+        v.address.toLowerCase() === d.venueLocation.trim().toLowerCase()
+    );
+    if (preset) {
+      mapX = preset.mapX;
+      mapY = preset.mapY;
+    }
+
+    let savedSession;
+    if (isEditing) {
+      savedSession = getSessionById(ui.editingSessionId);
+      if (savedSession) {
+        savedSession.sport = d.sport;
+        savedSession.title = getAutoTitle(d);
+        savedSession.venueName = d.venueName.trim();
+        savedSession.venueLocation = d.venueLocation.trim();
+        savedSession.mapX = mapX;
+        savedSession.mapY = mapY;
+        savedSession.date = d.date;
+        savedSession.startTime = d.startTime;
+        savedSession.endTime = d.endTime;
+        savedSession.totalCost = Number(d.totalCost);
+        savedSession.capacity = Number(d.capacity);
+        savedSession.allowCash = Boolean(d.allowCash);
+        savedSession.upiId = d.upiId.trim();
+        savedSession.upiMobile = d.upiMobile.trim();
+        savedSession.qrDataUrl = d.qrDataUrl || "";
+        // Preserves participants & payment statuses strictly!
+      }
+    } else {
+      savedSession = {
+        id: "sess-" + Date.now(),
+        sport: d.sport,
+        title: SPORTS[d.sport].autoTitle,
+        venueName: d.venueName.trim(),
+        venueLocation: d.venueLocation.trim(),
+        mapX,
+        mapY,
+        date: d.date,
+        startTime: d.startTime,
+        endTime: d.endTime,
+        totalCost: Number(d.totalCost),
+        capacity: Number(d.capacity),
+        allowCash: Boolean(d.allowCash),
+        upiId: d.upiId.trim(),
+        upiMobile: d.upiMobile.trim(),
+        qrDataUrl: d.qrDataUrl || "",
+        hostId: state.profile.id,
+        hostName: state.profile.name,
+        status: "active",
+        participants: [
+          {
+            id: "p-" + Date.now(),
+            name: state.profile.name,
+            paymentStatus: "paid",
+            method: "upi",
+            isHost: true,
+          },
+        ],
+      };
+      state.sessions.unshift(savedSession);
+    }
+
+    saveState(state);
+    ui.editingSessionId = null;
+    ui.hostForm = null;
+    render();
+    openHostSuccessModal(savedSession, isEditing);
+  });
+
+  /* Network offline/online awareness */
+  window.addEventListener("offline", () => {
+    isOffline = true;
+    render();
+    showToast("You're offline — using saved data", "warning");
+  });
+  window.addEventListener("online", () => {
+    isOffline = false;
+    render();
+    showToast("Back online", "success");
+  });
+
+  /* Initial Render */
+  render();
+})();
