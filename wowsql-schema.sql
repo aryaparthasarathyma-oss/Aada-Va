@@ -59,6 +59,8 @@ CREATE INDEX IF NOT EXISTS idx_sessions_date ON public.sessions(date);
 
 -- ==========================================================================
 -- Row Level Security (RLS)
+-- NOTE: In WoWSQL Studio, expose these tables to the Data API / anon role
+-- from the Table Editor (SQL Editor blocks manual GRANT statements).
 -- NOTE: Because Aada Va uses lightweight Name + Mobile login without
 -- password/OAuth tokens, these starter policies allow anon CRUD on the API.
 -- Tighten them once you enable WoWSQL Auth!
