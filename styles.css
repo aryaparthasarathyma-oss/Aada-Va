@@ -4204,6 +4204,63 @@ img {
   }
 }
 
+/* Highlighted Turf Town Quick-Import Card */
+.turftown-card {
+  position: relative;
+  background: linear-gradient(135deg, var(--accent-soft) 0%, var(--bg-card) 72%);
+  border: 1.5px solid var(--accent-border);
+  box-shadow: 0 8px 22px -14px rgba(59, 130, 246, 0.45);
+}
+
+:root[data-theme="dark"] .turftown-card {
+  box-shadow: 0 8px 24px -14px rgba(227, 175, 53, 0.42);
+}
+
+.turftown-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.turftown-head .form-label {
+  margin-bottom: 0;
+  color: var(--text-primary);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.turftown-head .form-label svg {
+  width: 15px;
+  height: 15px;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.turftown-card .form-input {
+  background: var(--surface-solid);
+  border-color: var(--accent-border);
+}
+
+.turftown-card .form-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.turftown-hint.is-loading {
+  color: var(--accent);
+}
+
+.turftown-hint.is-success {
+  color: var(--green);
+}
+
+.turftown-hint.is-error {
+  color: var(--red);
+}
+
 .roster-remove-btn {
   display: inline-flex;
   align-items: center;
