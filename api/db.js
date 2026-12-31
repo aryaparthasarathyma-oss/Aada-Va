@@ -5,11 +5,11 @@
    ========================================================================== */
 
 const ALLOWED_TABLES = new Set(["profiles", "sessions", "participants"]);
-const ALLOWED_METHODS = new Set(["GET", "POST", "PATCH"]);
+const ALLOWED_METHODS = new Set(["GET", "POST", "PATCH", "DELETE"]);
 
 module.exports = async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS");
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, Prefer");
 
   if (req.method === "OPTIONS") {
@@ -45,6 +45,13 @@ module.exports = async function handler(req, res) {
     res.statusCode = 400;
     res.setHeader("Content-Type", "application/json");
     res.end(JSON.stringify({ code: "INVALID_TABLE", message: "Table is not allowed." }));
+    return;
+  }
+
+  if (req.method === "DELETE" && table !== "participants") {
+    res.statusCode = 405;
+    res.setHeader("Content-Type", "application/json");
+    res.end(JSON.stringify({ code: "DELETE_NOT_ALLOWED", message: "DELETE is only allowed on participants." }));
     return;
   }
 
