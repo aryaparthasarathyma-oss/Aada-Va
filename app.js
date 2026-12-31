@@ -1571,22 +1571,40 @@
           ${
             !isEditing
               ? `
-          <!-- Turf Town Autofill -->
+          <!-- Multi-App Booking Link Import -->
           <section class="surface-card form-section turftown-card">
             <div class="turftown-head">
-              <label for="host-turftown-url" class="form-label">${icon("external")}<span>Turf Town Link</span></label>
-              <span class="badge badge-orange">Fastest</span>
+              <label for="host-turftown-url" class="form-label">Import from Booking Link</label>
+              <span class="help-tip-wrap" id="import-help-wrap">
+                <button type="button" class="help-tip-btn" data-action="toggle-import-help" aria-label="How link import works" aria-expanded="false">
+                  ${icon("help")}
+                </button>
+                <div class="help-tip-popover" role="tooltip">
+                  Paste a public game link from <strong>Turf Town</strong>, <strong>Playo</strong>, <strong>PlaySpots</strong>, or other booking apps. We automatically fill in the sport, venue, date, time, cost, and spots — just review anything left blank before posting.
+                </div>
+              </span>
             </div>
-            <input
-              type="url"
-              id="host-turftown-url"
-              class="form-input"
-              placeholder="Paste open.turftown.in/game/... link"
-              value="${escapeHtml(d.turfTownUrl || "")}"
-              autocomplete="off"
-            />
-            <div class="form-hint turftown-hint ${d.turfTownStatus === "success" ? "is-success" : d.turfTownStatus === "loading" ? "is-loading" : d.turfTownStatus === "error" ? "is-error" : ""}" id="turftown-hint" style="margin-top:8px;">${escapeHtml(d.turfTownMessage || "Paste a Turf Town game link to auto-fill sport, venue, location, date, time, cost & spots.")}</div>
+            <div class="import-input-wrap">
+              <span class="import-input-icon">${icon("link")}</span>
+              <input
+                type="url"
+                id="host-turftown-url"
+                class="form-input"
+                placeholder="Paste link from Turf Town, Playo, PlaySpots..."
+                value="${escapeHtml(d.turfTownUrl || "")}"
+                autocomplete="off"
+              />
+            </div>
+            <div class="form-hint turftown-hint ${d.turfTownStatus === "success" ? "is-success" : d.turfTownStatus === "warning" ? "is-warning" : d.turfTownStatus === "loading" ? "is-loading" : d.turfTownStatus === "error" ? "is-error" : ""}" id="turftown-hint" style="margin-top:8px;">${escapeHtml(d.turfTownMessage || "Paste any booking link and the form fills in automatically.")}</div>
+            <div class="import-apps-row" aria-label="Supported apps">
+              <span class="import-app-pill">Turf Town</span>
+              <span class="import-app-pill">Playo</span>
+              <span class="import-app-pill">PlaySpots</span>
+              <span class="import-app-pill">Hudle & more</span>
+            </div>
           </section>
+
+          <div class="form-or-divider">or enter manually</div>
           `
               : ""
           }
@@ -3399,7 +3417,14 @@
   let lastFetchedTurfTownUrl = "";
 
   function isValidTurfTownUrl(raw) {
-    return /(?:open\.)?turftown\.in\/game\/[a-f0-9]{16,32}/i.test(String(raw || "").trim());
+    const s = String(raw || "").trim();
+    if (!s) return false;
+    try {
+      const u = new URL(/^https?:\/\//i.test(s) ? s : "https://" + s);
+      return u.protocol === "https:" && u.hostname.includes(".") && u.pathname.length > 3;
+    } catch (err) {
+      return false;
+    }
   }
 
   async function autofillFromTurfTown(overrideUrl) {
@@ -3409,21 +3434,22 @@
     const rawUrl = String(overrideUrl != null ? overrideUrl : (inputEl && inputEl.value) || ui.hostForm.turfTownUrl || "").trim();
     ui.hostForm.turfTownUrl = rawUrl;
     if (!isValidTurfTownUrl(rawUrl)) return;
-    if (rawUrl === lastFetchedTurfTownUrl && ui.hostForm.turfTownStatus === "success") return;
+    if (rawUrl === lastFetchedTurfTownUrl && (ui.hostForm.turfTownStatus === "success" || ui.hostForm.turfTownStatus === "warning")) return;
 
     ui.hostForm.turfTownStatus = "loading";
-    ui.hostForm.turfTownMessage = "Fetching details from Turf Town…";
+    ui.hostForm.turfTownMessage = "Reading booking link…";
     if (hintEl) {
       hintEl.className = "form-hint turftown-hint is-loading";
       hintEl.textContent = ui.hostForm.turfTownMessage;
     }
 
     try {
-      const res = await fetch("/api/turftown?url=" + encodeURIComponent(rawUrl));
+      const res = await fetch("/api/slot-import?url=" + encodeURIComponent(rawUrl));
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.message || "Could not read Turf Town link.");
+      if (!res.ok) throw new Error(json.message || "Couldn't read details from that link.");
 
       const d = ui.hostForm;
+      const appName = json.provider || "Booking link";
       if (json.sport && SPORTS[json.sport]) d.sport = json.sport;
       if (json.venueName) d.venueName = json.venueName;
       if (json.venueLocation) d.venueLocation = json.venueLocation;
@@ -3442,15 +3468,22 @@
       if (Number(json.totalCost) > 0) d.totalCost = String(json.totalCost);
       if (Number(json.capacity) >= 2) d.capacity = Math.min(40, Number(json.capacity));
       d.errors = {};
-      d.turfTownStatus = "success";
-      d.turfTownMessage = `Autofilled: ${d.venueName || "Venue"} · ${formatDateLabel(d.date)} · ${formatTime12(d.startTime)} · ${formatCurrency(d.totalCost)}`;
       lastFetchedTurfTownUrl = rawUrl;
       autofillHostDraftFromProfile(d);
 
-      render();
-      showToast("Autofilled from Turf Town — review & publish!", "success");
+      if (json.partial) {
+        d.turfTownStatus = "warning";
+        d.turfTownMessage = `Found partial details from ${appName} — please check any missing fields below.`;
+        render();
+        showToast(`Partial details loaded from ${appName}`, "info");
+      } else {
+        d.turfTownStatus = "success";
+        d.turfTownMessage = `Autofilled from ${appName}: ${d.venueName || "Venue"} · ${formatDateLabel(d.date)} · ${formatTime12(d.startTime)}${Number(json.totalCost) > 0 ? " · " + formatCurrency(d.totalCost) : ""}`;
+        render();
+        showToast(`Autofilled from ${appName} — review & publish!`, "success");
+      }
     } catch (err) {
-      const msg = (err && err.message) || "Could not autofill from that link.";
+      const msg = (err && err.message) || "Couldn't autofill from that link.";
       if (ui.hostForm) {
         ui.hostForm.turfTownStatus = "error";
         ui.hostForm.turfTownMessage = msg;
@@ -3558,6 +3591,12 @@
     if (ui.timePickerOpen && !e.target.closest("#time-picker-wrap")) {
       ui.timePickerOpen = false;
       refreshTimePopover();
+    }
+    const helpWrap = document.getElementById("import-help-wrap");
+    if (helpWrap && helpWrap.classList.contains("is-open") && !e.target.closest("#import-help-wrap")) {
+      helpWrap.classList.remove("is-open");
+      const hBtn = helpWrap.querySelector(".help-tip-btn");
+      if (hBtn) hBtn.setAttribute("aria-expanded", "false");
     }
 
     // 2. Nav button
@@ -3671,6 +3710,16 @@
       case "confirm-remove-participant":
         confirmRemoveParticipant(id, actEl.getAttribute("data-pid"));
         break;
+
+      case "toggle-import-help": {
+        e.stopPropagation();
+        const wrap = document.getElementById("import-help-wrap");
+        if (wrap) {
+          const open = wrap.classList.toggle("is-open");
+          actEl.setAttribute("aria-expanded", open ? "true" : "false");
+        }
+        break;
+      }
 
       case "pick-sport":
         if (ui.hostForm) {
@@ -3992,6 +4041,13 @@
         ui.venueDropdownOpen = false;
         const dd = document.getElementById("venue-dropdown");
         if (dd) dd.classList.remove("is-open");
+      } else {
+        const hw = document.getElementById("import-help-wrap");
+        if (hw && hw.classList.contains("is-open")) {
+          hw.classList.remove("is-open");
+          const hb = hw.querySelector(".help-tip-btn");
+          if (hb) hb.setAttribute("aria-expanded", "false");
+        }
       }
     }
   });
@@ -4040,10 +4096,10 @@
         const hintEl = document.getElementById("turftown-hint");
         if (hintEl) {
           hintEl.className = "form-hint turftown-hint";
-          hintEl.textContent = "Paste a Turf Town game link to auto-fill sport, venue, location, date, time, cost & spots.";
+          hintEl.textContent = "Paste any booking link and the form fills in automatically.";
         }
       } else if (isValidTurfTownUrl(val) && val !== lastFetchedTurfTownUrl) {
-        turfTownTimer = setTimeout(() => autofillFromTurfTown(val), 350);
+        turfTownTimer = setTimeout(() => autofillFromTurfTown(val), 450);
       }
     } else if (target.id === "host-venue-name") {
       ui.hostForm.venueName = target.value;
