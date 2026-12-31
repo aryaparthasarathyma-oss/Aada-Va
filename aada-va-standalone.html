@@ -4217,12 +4217,12 @@ img {
   }
 }
 
-/* Minimal Booking Link Import Card (left accent rail, zero loud glow) */
+/* Booking Link Import Card — highlighted with active theme primary color */
 .turftown-card {
   position: relative;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--accent);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  color: var(--accent-fg);
 }
 
 .turftown-head {
@@ -4235,7 +4235,7 @@ img {
 
 .turftown-head .form-label {
   margin-bottom: 0;
-  color: var(--text-primary);
+  color: var(--accent-fg);
   font-size: 14px;
   font-weight: 600;
 }
@@ -4256,17 +4256,25 @@ img {
   border-radius: 50%;
   background: transparent;
   border: none;
-  color: var(--text-muted);
+  color: var(--accent-fg);
+  opacity: 0.85;
   cursor: pointer;
-  transition: color 0.15s ease, background-color 0.15s ease;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
 }
 
 .help-tip-btn:hover,
 .help-tip-btn:focus-visible,
 .help-tip-wrap.is-open .help-tip-btn {
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: var(--accent-fg);
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.18);
   outline: none;
+}
+
+:root[data-theme="dark"] .help-tip-btn:hover,
+:root[data-theme="dark"] .help-tip-btn:focus-visible,
+:root[data-theme="dark"] .help-tip-wrap.is-open .help-tip-btn {
+  background: rgba(9, 9, 11, 0.14);
 }
 
 .help-tip-btn svg {
@@ -4285,7 +4293,7 @@ img {
   border-radius: 12px;
   background: var(--bg-elevated);
   border: 1px solid var(--border-strong);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
   color: var(--text-secondary);
   font-size: 12px;
   font-weight: 400;
@@ -4330,6 +4338,18 @@ img {
 
 .import-input-wrap .form-input {
   padding-left: 38px;
+  background: var(--surface-solid);
+  border-color: transparent;
+  color: var(--text-primary);
+}
+
+.import-input-wrap .form-input:focus {
+  border-color: var(--surface-solid);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.28);
+}
+
+:root[data-theme="dark"] .import-input-wrap .form-input:focus {
+  box-shadow: 0 0 0 3px rgba(9, 9, 11, 0.24);
 }
 
 .import-apps-row {
@@ -4344,12 +4364,31 @@ img {
   align-items: center;
   padding: 3px 9px;
   border-radius: var(--radius-pill);
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: var(--accent-fg);
   font-size: 12px;
-  font-weight: 400;
+  font-weight: 600;
   line-height: 1.2;
+}
+
+:root[data-theme="dark"] .import-app-pill {
+  background: rgba(9, 9, 11, 0.12);
+  border-color: rgba(9, 9, 11, 0.22);
+}
+
+.turftown-hint {
+  color: var(--accent-fg);
+  opacity: 0.92;
+}
+
+.turftown-hint.is-loading,
+.turftown-hint.is-success,
+.turftown-hint.is-warning,
+.turftown-hint.is-error {
+  color: var(--accent-fg);
+  opacity: 1;
+  font-weight: 600;
 }
 
 .form-or-divider {
@@ -4370,22 +4409,6 @@ img {
   flex: 1;
   height: 1px;
   background: var(--border);
-}
-
-.turftown-hint.is-loading {
-  color: var(--accent);
-}
-
-.turftown-hint.is-success {
-  color: var(--green);
-}
-
-.turftown-hint.is-warning {
-  color: var(--amber);
-}
-
-.turftown-hint.is-error {
-  color: var(--red);
 }
 
 .roster-remove-btn {
