@@ -334,8 +334,10 @@
 
   /* Ephemeral UI State */
   const ui = {
-    view: "explore", // explore | detail | host | my-sessions | manage | profile
+    view: "explore", // explore | detail | host | leaderboard | my-sessions | manage | profile
     selectedSport: "all",
+    leaderboardSport: "all",
+    leaderboardSort: { col: "rank", dir: "asc" },
     searchOpen: false,
     searchQuery: "",
     activeSessionId: null,
@@ -582,6 +584,7 @@
   const NAV_ITEMS = [
     { id: "explore", label: "Explore", iconName: "explore" },
     { id: "host", label: "Host", iconName: "host" },
+    { id: "leaderboard", label: "Leaderboard", iconName: "trophy" },
     { id: "my-sessions", label: "My Sessions", iconName: "sessions" },
     { id: "profile", label: "Profile", iconName: "profile" },
   ];
@@ -2290,6 +2293,341 @@
   }
 
   /* ========================================================================
+     View 5.5: Leaderboard (Attendance-Only — No Fake Data, No Score Points)
+     ======================================================================== */
+  function computeLongestDayStreak(isoDates) {
+    if (!isoDates || isoDates.length === 0) return 0;
+    const nums = Array.from(
+      new Set(
+        isoDates
+          .map((d) => {
+            const parts = String(d || "").split("-").map(Number);
+            if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return null;
+            return Math.floor(Date.UTC(parts[0], parts[1] - 1, parts[2]) / 86400000);
+          })
+          .filter((v) => v != null)
+      )
+    ).sort((a, b) => a - b);
+    if (nums.length === 0) return 0;
+    let best = 1;
+    let run = 1;
+    for (let i = 1; i < nums.length; i++) {
+      if (nums[i] === nums[i - 1] + 1) {
+        run++;
+        if (run > best) best = run;
+      } else {
+        run = 1;
+      }
+    }
+    return best;
+  }
+
+  function computeLeaderboard(sportFilter) {
+    const myId = state.profile.signedOut ? "" : state.profile.id;
+    const myMobile = state.profile.signedOut ? "" : normalizeDigits(state.profile.mobile);
+    const playerMap = new Map();
+
+    const ensureEntry = (key, name, userId, mobile) => {
+      if (!playerMap.has(key)) {
+        playerMap.set(key, {
+          key,
+          name: String(name || "Player").trim() || "Player",
+          userId: userId || "",
+          mobile: mobile || "",
+          sessionIds: new Set(),
+          dates: new Set(),
+          hostedSessionIds: new Set(),
+          paidCount: 0,
+          isCurrentUser: false,
+        });
+      }
+      const entry = playerMap.get(key);
+      if (name && entry.name === "Player") entry.name = String(name).trim();
+      if (userId && !entry.userId) entry.userId = userId;
+      if (mobile && !entry.mobile) entry.mobile = mobile;
+      if (
+        (myId && userId && userId === myId) ||
+        (myMobile && mobile && mobile === myMobile)
+      ) {
+        entry.isCurrentUser = true;
+      }
+      return entry;
+    };
+
+    state.sessions.forEach((s) => {
+      if (!s || s.status === "cancelled") return;
+      if (sportFilter && sportFilter !== "all" && s.sport !== sportFilter) return;
+
+      const seenInSession = new Set();
+      (s.participants || []).forEach((p) => {
+        const cleanName = String(p.name || "").trim();
+        const mob = normalizeDigits(p.mobile);
+        const uid = String(p.userId || "").trim();
+        const key = mob || (uid && !uid.startsWith("guest-") ? uid : "") || cleanName.toLowerCase();
+        if (!key) return;
+        const entry = ensureEntry(key, cleanName || "Player", uid, mob);
+        if (!seenInSession.has(key)) {
+          seenInSession.add(key);
+          entry.sessionIds.add(s.id);
+          if (s.date) entry.dates.add(s.date);
+          if (p.paymentStatus === "paid") entry.paidCount++;
+        }
+        if (p.isHost || (s.hostId && uid && uid === s.hostId)) {
+          entry.hostedSessionIds.add(s.id);
+        }
+      });
+
+      // Fallback safeguard if a session host isn't listed inside participants
+      if (s.hostId && s.hostName) {
+        const hostMatch = Array.from(playerMap.values()).find(
+          (e) => e.userId === s.hostId && seenInSession.has(e.key)
+        );
+        if (!hostMatch) {
+          const entry = ensureEntry(s.hostId, s.hostName, s.hostId, "");
+          entry.sessionIds.add(s.id);
+          if (s.date) entry.dates.add(s.date);
+          entry.hostedSessionIds.add(s.id);
+        }
+      }
+    });
+
+    const rows = Array.from(playerMap.values()).map((e) => {
+      const dateArr = Array.from(e.dates);
+      return {
+        key: e.key,
+        name: e.name,
+        isCurrentUser: e.isCurrentUser,
+        days: dateArr.length,
+        games: e.sessionIds.size,
+        hosted: e.hostedSessionIds.size,
+        paid: e.paidCount,
+        streak: computeLongestDayStreak(dateArr),
+        rank: 0,
+      };
+    });
+
+    rows.sort((a, b) => {
+      if (b.days !== a.days) return b.days - a.days;
+      if (b.games !== a.games) return b.games - a.games;
+      if (b.hosted !== a.hosted) return b.hosted - a.hosted;
+      if (b.paid !== a.paid) return b.paid - a.paid;
+      return a.name.localeCompare(b.name);
+    });
+
+    rows.forEach((r, idx) => {
+      r.rank = idx + 1;
+    });
+
+    return rows;
+  }
+
+  function renderLeaderboardPodium(topRows, sportLabel) {
+    if (!topRows || topRows.length === 0) return "";
+    // Display order matches 21st.dev LeaderboardPodium: 2nd, 1st, 3rd
+    const ordered = [
+      topRows.find((r) => r.rank === 2),
+      topRows.find((r) => r.rank === 1),
+      topRows.find((r) => r.rank === 3),
+    ].filter(Boolean);
+
+    const slotsHtml = ordered
+      .map((r) => {
+        const dayText = `${r.days} ${r.days === 1 ? "day" : "days"}`;
+        const firstPart = r.name.split(/\s+/)[0] || r.name;
+        const shortName = r.name.length > 14 ? firstPart : r.name;
+        return `
+          <div class="lb-podium-slot lb-podium-slot--${r.rank}" role="listitem" aria-label="Rank ${r.rank}: ${escapeHtml(r.name)}, ${dayText}">
+            <div class="lb-podium-avatar-wrap" aria-hidden="true">
+              <div class="lb-podium-avatar">${escapeHtml(getInitials(r.name))}</div>
+              <div class="lb-podium-crown">${icon("crown")}</div>
+            </div>
+            <span class="lb-podium-name" title="${escapeHtml(r.name)}">${escapeHtml(shortName)}</span>
+            <span class="lb-podium-value">${dayText}</span>
+            <div class="lb-podium-bar lb-podium-bar--${r.rank}" aria-hidden="true">
+              <span class="lb-podium-rank">${r.rank}</span>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+
+    return `
+      <section class="lb-podium-card" aria-label="Top 3 players">
+        <div class="lb-podium-meta">
+          <span class="lb-podium-eyebrow">${icon("crown")}<span>Top Attendance</span></span>
+          <span class="lb-podium-note">${escapeHtml(sportLabel)}</span>
+        </div>
+        <div class="lb-podium" role="list">
+          ${slotsHtml}
+        </div>
+      </section>
+    `;
+  }
+
+  function renderLeaderboardTable(rows, sportLabel) {
+    const sort = ui.leaderboardSort || { col: "rank", dir: "asc" };
+    const sorted = rows.slice().sort((a, b) => {
+      const mult = sort.dir === "desc" ? -1 : 1;
+      switch (sort.col) {
+        case "name":
+          return a.name.localeCompare(b.name) * mult;
+        case "days":
+          return ((a.days - b.days) || (a.games - b.games) || a.name.localeCompare(b.name)) * mult;
+        case "games":
+          return ((a.games - b.games) || (a.days - b.days) || a.name.localeCompare(b.name)) * mult;
+        case "streak":
+          return ((a.streak - b.streak) || (a.days - b.days) || a.name.localeCompare(b.name)) * mult;
+        case "hosted":
+          return ((a.hosted - b.hosted) || (a.days - b.days) || a.name.localeCompare(b.name)) * mult;
+        case "rank":
+        default:
+          return (a.rank - b.rank) * mult;
+      }
+    });
+
+    const sortTh = (col, label, alignClass = "", colClass = "") => {
+      const active = sort.col === col;
+      const ariaSort = active ? (sort.dir === "asc" ? "ascending" : "descending") : "none";
+      const btnCls = `lb-sort-btn${active ? " is-active" : ""}${active && sort.dir === "desc" ? " is-desc" : ""}`;
+      return `
+        <th class="${alignClass} ${colClass}" aria-sort="${ariaSort}">
+          <button type="button" class="${btnCls}" data-action="lb-sort" data-col="${col}">
+            <span>${label}</span>
+            <span class="lb-sort-icon">${icon("chevronUp")}</span>
+          </button>
+        </th>
+      `;
+    };
+
+    const bodyRows = sorted
+      .map((r) => {
+        const rankCls = r.rank <= 3 ? `lb-rank-medal lb-rank-medal--${r.rank}` : "lb-rank-medal";
+        const subMeta = `${r.games} ${r.games === 1 ? "game" : "games"}${r.hosted > 0 ? ` · ${r.hosted} hosted` : ""}`;
+        return `
+          <tr class="${r.isCurrentUser ? "is-you" : ""}">
+            <td class="is-center"><span class="${rankCls}">${r.rank}</span></td>
+            <td>
+              <div class="lb-player-cell">
+                <span class="avatar ${r.isCurrentUser ? "avatar--accent" : ""}">${escapeHtml(getInitials(r.name))}</span>
+                <div class="lb-player-info">
+                  <div class="lb-player-name-row">
+                    <span class="lb-player-name">${escapeHtml(r.name)}</span>
+                    ${r.isCurrentUser ? `<span class="lb-you-chip">You</span>` : ""}
+                  </div>
+                  <span class="lb-player-sub">${escapeHtml(subMeta)}</span>
+                </div>
+              </div>
+            </td>
+            <td class="is-right"><span class="lb-days-val">${r.days}</span></td>
+            <td class="is-right lb-col-games"><span class="lb-muted-val">${r.games}</span></td>
+            <td class="is-right"><span class="lb-streak-pill">${icon("star")}<span>${r.streak}</span></span></td>
+            <td class="is-right lb-col-hosted"><span class="lb-muted-val">${r.hosted}</span></td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    return `
+      <section class="lb-table-card" aria-label="Full standings">
+        <div class="lb-table-head">
+          <span class="lb-table-title">Standings · ${escapeHtml(sportLabel)}</span>
+          <span class="lb-table-count">${rows.length} ${rows.length === 1 ? "player" : "players"}</span>
+        </div>
+        <div class="lb-table-wrap">
+          <table class="lb-table">
+            <thead>
+              <tr>
+                ${sortTh("rank", "#", "is-center")}
+                ${sortTh("name", "Player")}
+                ${sortTh("days", "Days", "is-right")}
+                ${sortTh("games", "Games", "is-right", "lb-col-games")}
+                ${sortTh("streak", "Streak", "is-right")}
+                ${sortTh("hosted", "Hosted", "is-right", "lb-col-hosted")}
+              </tr>
+            </thead>
+            <tbody>
+              ${bodyRows}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    `;
+  }
+
+  function renderLeaderboard() {
+    const activeSport = ui.leaderboardSport || "all";
+    const sportLabel = activeSport === "all" ? "All Sports" : ((SPORTS[activeSport] && SPORTS[activeSport].label) || "Sport");
+    const chipDefs = [
+      { id: "all", label: "All Sports", iconName: "all" },
+      ...SPORT_ORDER.map((id) => ({ id, label: SPORTS[id].label, iconName: id })),
+    ];
+
+    const chipsHtml = chipDefs
+      .map(
+        (chip) => `
+        <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall filter-chip ${activeSport === chip.id ? "is-active" : ""}" data-action="lb-filter-sport" data-sport="${chip.id}">
+          ${muiIconSlot(chip.iconName, "start")}
+          <span class="MuiButton-label">${chip.label}</span>
+        </button>
+      `
+      )
+      .join("");
+
+    let contentHtml = "";
+    if (isLoading && state.sessions.length === 0) {
+      contentHtml = `<div class="lb-table-card" style="padding:28px;text-align:center;color:var(--text-secondary);">Loading standings...</div>`;
+    } else if (loadError && state.sessions.length === 0) {
+      contentHtml = renderEmptyState({
+        iconName: "alert",
+        tone: "danger",
+        title: "Couldn't load leaderboard",
+        desc: loadErrorMessage || "Check your connection and retry.",
+        actionsHtml: `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-contained MuiButton-containedPrimary btn btn-primary" data-action="retry-load">${muiIconSlot("reset", "start")}<span class="MuiButton-label">Retry</span></button>`,
+      });
+    } else {
+      const rows = computeLeaderboard(activeSport);
+      if (rows.length === 0) {
+        contentHtml = renderEmptyState({
+          iconName: "trophy",
+          title: activeSport === "all" ? "No players ranked yet" : `No ${sportLabel} games yet`,
+          desc:
+            activeSport === "all"
+              ? "Once players host or join game days, attendance rankings will appear here automatically."
+              : `No non-cancelled ${sportLabel.toLowerCase()} game days found yet. Try another sport or host one!`,
+          actionsHtml:
+            activeSport !== "all"
+              ? `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary" data-action="lb-filter-sport" data-sport="all">Show All Sports</button><button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-contained MuiButton-containedPrimary btn btn-primary" data-nav="host">Host a Session</button>`
+              : `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary" data-nav="explore">Explore Games</button><button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-contained MuiButton-containedPrimary btn btn-primary" data-nav="host">Host a Session</button>`,
+        });
+      } else {
+        contentHtml = `
+          <div class="lb-stack">
+            ${renderLeaderboardPodium(rows.slice(0, 3), sportLabel)}
+            ${renderLeaderboardTable(rows, sportLabel)}
+          </div>
+        `;
+      }
+    }
+
+    return `
+      <div class="view-root">
+        <div class="page-pad">
+          <div class="page-header">
+            <div>
+              <h1 class="page-title">Leaderboard</h1>
+              <p class="page-subtitle">Ranked by game days shown up to. No points, just consistency.</p>
+            </div>
+          </div>
+          <div class="chip-strip" role="tablist" aria-label="Filter leaderboard by sport">
+            ${chipsHtml}
+          </div>
+          ${contentHtml}
+        </div>
+      </div>
+    `;
+  }
+
+  /* ========================================================================
      View 6: Profile Screen
      ======================================================================== */
   function renderProfile() {
@@ -2562,6 +2900,9 @@
         break;
       case "host":
         html = renderHostForm();
+        break;
+      case "leaderboard":
+        html = renderLeaderboard();
         break;
       case "my-sessions":
         html = renderMySessions();
@@ -3707,6 +4048,24 @@
         ui.selectedSport = actEl.getAttribute("data-sport") || "all";
         render();
         break;
+
+      case "lb-filter-sport":
+        ui.leaderboardSport = actEl.getAttribute("data-sport") || "all";
+        render();
+        break;
+
+      case "lb-sort": {
+        const col = actEl.getAttribute("data-col") || "rank";
+        const cur = ui.leaderboardSort || { col: "rank", dir: "asc" };
+        if (cur.col === col) {
+          ui.leaderboardSort = { col, dir: cur.dir === "asc" ? "desc" : "asc" };
+        } else {
+          const defaultDir = col === "rank" || col === "name" ? "asc" : "desc";
+          ui.leaderboardSort = { col, dir: defaultDir };
+        }
+        render();
+        break;
+      }
 
       case "reset-filters":
         ui.selectedSport = "all";
