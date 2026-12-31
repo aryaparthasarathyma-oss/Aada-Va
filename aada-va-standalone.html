@@ -4217,6 +4217,31 @@ img {
   }
 }
 
+.roster-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 10px;
+  background: var(--red-soft);
+  border: 1px solid var(--red-border);
+  color: var(--red);
+  flex-shrink: 0;
+  transition: background-color 0.15s ease;
+}
+
+.roster-remove-btn:hover {
+  background: rgba(239, 68, 68, 0.22);
+}
+
+.roster-remove-btn svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+
 /* ==========================================================================
    Small Phone Responsive Polish (<= 400px & <= 350px)
    ========================================================================== */
@@ -4790,6 +4815,13 @@ body,
     });
   }
 
+  async function deleteParticipant(participantId) {
+    await request("participants", "id=eq." + encodeURIComponent(participantId), {
+      method: "DELETE",
+      headers: getHeaders(),
+    });
+  }
+
   async function fetchProfileByMobile(mobile) {
     const rows = await request(
       "profiles",
@@ -4820,6 +4852,7 @@ body,
     updateSessionStatus,
     addParticipant,
     updateParticipant,
+    deleteParticipant,
     fetchProfileByMobile,
     upsertProfile,
   };
@@ -7358,7 +7391,14 @@ body,
                 ${p.mobile ? `<a class="roster-phone" href="tel:${escapeHtml(normalizeDigits(p.mobile))}">${escapeHtml(formatPhone(p.mobile))}</a>` : ""}
               </div>
             </div>
-            ${getPaymentStatusBadgeHtml(p.paymentStatus)}
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+              ${getPaymentStatusBadgeHtml(p.paymentStatus)}
+              ${
+                !p.isHost
+                  ? `<button type="button" class="MuiButtonBase-root MuiIconButton-root roster-remove-btn" data-action="confirm-remove-participant" data-id="${session.id}" data-pid="${p.id}" aria-label="Remove ${escapeHtml(p.name)}" title="Remove player">${icon("trash")}</button>`
+                  : ""
+              }
+            </div>
           </div>
           <div class="status-seg" role="group" aria-label="Payment status for ${escapeHtml(p.name)}">
             <button type="button" class="seg-btn ${p.paymentStatus === "paid" ? "is-active--paid" : ""}" data-action="set-pay-status" data-id="${session.id}" data-pid="${p.id}" data-status="paid">Paid</button>
@@ -8649,6 +8689,37 @@ body,
     });
   }
 
+  function confirmRemoveParticipant(sessionId, participantId) {
+    const session = getSessionById(sessionId);
+    if (!session || !isHost(session)) return;
+    const idx = session.participants.findIndex((p) => p.id === participantId);
+    if (idx === -1) return;
+    const player = session.participants[idx];
+    if (player.isHost) {
+      showToast("Host cannot be removed from their own session", "warning");
+      return;
+    }
+    const statusLabel = player.paymentStatus === "paid" ? "Paid" : player.paymentStatus === "cash" ? "Cash" : "Pending";
+    openConfirmDialog({
+      tone: "danger",
+      title: "Remove player?",
+      body: `Remove <strong>${escapeHtml(player.name)}</strong> from <strong>${escapeHtml(session.venueName)}</strong>? Their payment record (${statusLabel}) will also be deleted.`,
+      confirmLabel: "Remove Player",
+      onConfirm: () => {
+        const snapshot = session.participants.slice();
+        session.participants.splice(idx, 1);
+        render();
+        DB.deleteParticipant(participantId)
+          .then(() => showToast(`${player.name} removed from roster`, "info"))
+          .catch((err) => {
+            session.participants = snapshot;
+            render();
+            showToast((err && err.message) || "Failed to remove player", "error");
+          });
+      },
+    });
+  }
+
   function confirmCancelSession(id) {
     const session = getSessionById(id);
     if (!session) return;
@@ -8821,6 +8892,10 @@ body,
 
       case "open-add-guest":
         openAddGuestSheet(id);
+        break;
+
+      case "confirm-remove-participant":
+        confirmRemoveParticipant(id, actEl.getAttribute("data-pid"));
         break;
 
       case "pick-sport":
