@@ -110,10 +110,35 @@
      ======================================================================== */
   function crestSvg() {
     return `
-      <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <path class="crest-outer" d="M32 3L7 13.5V31.5C7 47.4 17.6 59.4 32 62.5C46.4 59.4 57 47.4 57 31.5V13.5L32 3Z" stroke-width="3.2"/>
-        <path class="crest-inner" d="M32 9.5L13 17.6V31.5C13 43.8 21.1 53.3 32 56C42.9 53.3 51 43.8 51 31.5V17.6L32 9.5Z"/>
-        <path class="crest-mark" d="M22 42L32 21L42 42M26.5 34.5H37.5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+      <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d="M18 9H46C49.5 9 51 11.4 50 14.8L43.2 41.2C42.4 44.3 39.8 46.5 36.6 46.5H9.2C5.7 46.5 4.2 44.1 5.2 40.7L12 14.3C12.8 11.2 15.4 9 18 9Z" fill="#FFD60A" stroke="#08203A" stroke-width="4.2" stroke-linejoin="round"/>
+        <circle cx="28" cy="27.8" r="14.5" fill="#FF7A1A" stroke="#08203A" stroke-width="3.6"/>
+        <path d="M19.5 18.8C23.5 15.8 29.2 15.5 33.8 18" stroke="#FFA95C" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="24" cy="22.5" r="2.1" fill="#08203A"/>
+        <circle cx="32.5" cy="22.8" r="2.1" fill="#08203A"/>
+        <circle cx="21" cy="29.5" r="2.1" fill="#08203A"/>
+        <circle cx="28.5" cy="28.8" r="2.1" fill="#08203A"/>
+        <circle cx="35.8" cy="29.8" r="2.1" fill="#08203A"/>
+        <circle cx="27.2" cy="35.8" r="2.1" fill="#08203A"/>
+        <path d="M61 9H89C92.5 9 94 11.4 93 14.8L86.2 41.2C85.4 44.3 82.8 46.5 79.6 46.5H52.2C48.7 46.5 47.2 44.1 48.2 40.7L55 14.3C55.8 11.2 58.4 9 61 9Z" fill="#0AA2C0" stroke="#08203A" stroke-width="4.2" stroke-linejoin="round"/>
+        <g transform="translate(70 28) rotate(-38) translate(-70 -28)">
+          <path d="M56.5 13L83.5 13L76.2 31.5H63.8L56.5 13Z" fill="#FFFFFF" stroke="#08203A" stroke-width="3.2" stroke-linejoin="round"/>
+          <path d="M62.5 13L66.8 31.5M70 13V31.5M77.5 13L73.2 31.5M59.8 22H80.2" stroke="#08203A" stroke-width="2" stroke-linecap="round"/>
+          <rect x="63.4" y="31" width="13.2" height="4.4" rx="1.2" fill="#DC2626" stroke="#08203A" stroke-width="2.6"/>
+          <path d="M63.8 35.4H76.2C76.2 40.6 73.6 43.2 70 43.2C66.4 43.2 63.8 40.6 63.8 35.4Z" fill="#FFFFFF" stroke="#08203A" stroke-width="3" stroke-linejoin="round"/>
+        </g>
+        <path d="M18 53.5H46C49.5 53.5 51 55.9 50 59.3L43.2 85.7C42.4 88.8 39.8 91 36.6 91H9.2C5.7 91 4.2 88.6 5.2 85.2L12 58.8C12.8 55.7 15.4 53.5 18 53.5Z" fill="#0AA2C0" stroke="#08203A" stroke-width="4.2" stroke-linejoin="round"/>
+        <circle cx="28" cy="72.2" r="14.5" fill="#C9332B" stroke="#08203A" stroke-width="3.6"/>
+        <path d="M18.8 63.5C22.2 60.6 26.8 59.6 31.2 60.6" stroke="#F07B73" stroke-width="2.4" stroke-linecap="round"/>
+        <g transform="rotate(-38 28 72.2)">
+          <path d="M13.8 70.6H42.2M13.8 73.8H42.2" stroke="#FFFFFF" stroke-width="2.2" stroke-dasharray="3.2 2.4" stroke-linecap="round"/>
+          <line x1="13.8" y1="72.2" x2="42.2" y2="72.2" stroke="#8C1D18" stroke-width="1.3"/>
+        </g>
+        <path d="M61 53.5H89C92.5 53.5 94 55.9 93 59.3L86.2 85.7C85.4 88.8 82.8 91 79.6 91H52.2C48.7 91 47.2 88.6 48.2 85.2L55 58.8C55.8 55.7 58.4 53.5 61 53.5Z" fill="#FFD60A" stroke="#08203A" stroke-width="4.2" stroke-linejoin="round"/>
+        <circle cx="71" cy="72.2" r="14.5" fill="#FFFFFF" stroke="#08203A" stroke-width="3.6"/>
+        <polygon points="71,66.2 76.7,70.3 74.5,77 67.5,77 65.3,70.3" fill="#08203A"/>
+        <path d="M71 66.2V58M76.7 70.3L84.4 67.8M74.5 77L79.3 83.6M67.5 77L62.7 83.6M65.3 70.3L57.6 67.8" stroke="#08203A" stroke-width="2.3" stroke-linecap="round"/>
+        <path d="M66.2 58.8L71 61L75.8 58.8M84.6 72.5L82 68.5M57.4 72.5L60 68.5M66.2 85.2L63 82M75.8 85.2L79 82" stroke="#08203A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
     `;
   }
