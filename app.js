@@ -680,9 +680,20 @@
      View 1: Explore Screen
      ======================================================================== */
   function getExploreSessions() {
+    const todayIso = toIsoDate(new Date());
     return state.sessions
-      .filter((s) => !isSessionPrevious(s))
-      .sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime));
+      .filter((s) => {
+        if (s.status === "cancelled") return false;
+        if (!isSessionPrevious(s)) return true;
+        // Keep today's completed (non-archived, non-cancelled) sessions visible until midnight
+        return s.status !== "archived" && s.date === todayIso;
+      })
+      .sort((a, b) => {
+        const aDone = isSessionPrevious(a) ? 1 : 0;
+        const bDone = isSessionPrevious(b) ? 1 : 0;
+        if (aDone !== bDone) return aDone - bDone;
+        return (a.date + a.startTime).localeCompare(b.date + b.startTime);
+      });
   }
 
   function renderSessionCard(session) {
@@ -696,6 +707,7 @@
     const joined = isJoined(session);
     const me = joined ? getMyParticipant(session) : null;
     const needsPayment = Boolean(joined && me && me.paymentStatus !== "paid");
+    const isTodayDone = session.date === toIsoDate(new Date()) && getSessionLifecycle(session) === "completed";
     const statusBadge = hosting
       ? `<span class="badge badge-orange-solid">Hosting</span>`
       : joined
@@ -703,6 +715,7 @@
         ? `<span class="badge badge-green">Joined</span>`
         : `<span class="badge badge-green">Joined · Paid</span>`
       : "";
+    const endedTodayBadge = isTodayDone ? `<span class="badge badge-muted">Ended Today</span>` : "";
 
     let actionBtn = "";
     let footerClass = "session-card-footer";
@@ -720,21 +733,24 @@
           <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary btn-sm" data-action="open-detail" data-id="${session.id}">${muiIconSlot("eye", "start")}<span class="MuiButton-label">View Details</span></button>
         </div>
       `;
+    } else if (isTodayDone) {
+      actionBtn = `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-contained MuiButton-containedPrimary btn btn-primary btn-sm" data-action="quick-join" data-id="${session.id}">${muiIconSlot("upi", "start")}<span class="MuiButton-label">Join & Pay</span></button>`;
     } else if (spotsLeft === 0) {
       actionBtn = `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary btn-sm" disabled>Full</button>`;
     } else {
       actionBtn = `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-contained MuiButton-containedPrimary btn btn-primary btn-sm" data-action="quick-join" data-id="${session.id}">${muiIconSlot("join", "start")}<span class="MuiButton-label">Join Session</span></button>`;
     }
 
-    const spotsText =
-      spotsLeft === 0
-        ? `<span class="capacity-spots is-full">Session full</span>`
-        : spotsLeft <= 2
-        ? `<span class="capacity-spots is-urgent">${spotsLeft} spot${spotsLeft === 1 ? "" : "s"} left</span>`
-        : `<span class="capacity-spots">${spotsLeft} spots left</span>`;
+    const spotsText = isTodayDone
+      ? `<span class="capacity-spots">Finished · open to pay</span>`
+      : spotsLeft === 0
+      ? `<span class="capacity-spots is-full">Session full</span>`
+      : spotsLeft <= 2
+      ? `<span class="capacity-spots is-urgent">${spotsLeft} spot${spotsLeft === 1 ? "" : "s"} left</span>`
+      : `<span class="capacity-spots">${spotsLeft} spots left</span>`;
 
     return `
-      <article class="session-card session-card--clickable" data-action="open-detail" data-id="${session.id}">
+      <article class="session-card session-card--clickable${isTodayDone ? " session-card--today-done" : ""}" data-action="open-detail" data-id="${session.id}">
         <div class="session-card-media">
           <img src="${sport.image}" alt="${escapeHtml(sport.label)} session at ${escapeHtml(session.venueName)}" />
           <div class="session-card-scrim"></div>
@@ -742,6 +758,7 @@
             <div class="card-media-left">
               <span class="badge badge-dark">${icon(sport.id)}<span>${escapeHtml(sport.label)}</span></span>
               ${statusBadge}
+              ${endedTodayBadge}
             </div>
             <div class="card-media-right">
               <span class="price-badge">${formatCurrency(cpp)}<span>/player</span></span>
@@ -1020,8 +1037,8 @@
         <div class="roster-row-left">
           <span class="avatar ${p.isHost || p.userId === state.profile.id ? "avatar--accent" : ""}">${escapeHtml(getInitials(p.name))}</span>
           <div style="min-width:0">
-            <div class="roster-name">${escapeHtml(p.name)}${p.isHost ? " · Host" : ""}${p.userId === state.profile.id ? " (You)" : ""}</div>
-            <div class="roster-sub">${p.method === "cash" ? "Cash on venue" : "UPI transfer"}${p.mobile ? ` · <span class="tabular">${escapeHtml(formatPhone(p.mobile))}</span>` : ""}</div>
+            <div class="roster-name">${escapeHtml(p.name)}${p.isHost ? " · Host" : p.userId && p.userId.startsWith("guest-") ? " · Guest" : ""}${p.userId === state.profile.id ? " (You)" : ""}</div>
+            <div class="roster-sub">${p.method === "cash" ? "Cash on venue" : p.method === "later" ? "Pay later" : "UPI transfer"}${p.mobile ? ` · <span class="tabular">${escapeHtml(formatPhone(p.mobile))}</span>` : ""}</div>
           </div>
         </div>
         ${getPaymentStatusBadgeHtml(p.paymentStatus)}
@@ -2051,7 +2068,7 @@
             <div class="roster-row-left">
               <span class="avatar ${p.isHost ? "avatar--accent" : ""}">${escapeHtml(getInitials(p.name))}</span>
               <div style="min-width:0">
-                <div class="roster-name">${escapeHtml(p.name)}${p.isHost ? " · Host" : ""}</div>
+                <div class="roster-name">${escapeHtml(p.name)}${p.isHost ? " · Host" : p.userId && p.userId.startsWith("guest-") ? " · Guest" : ""}</div>
                 <div class="roster-sub tabular">${formatCurrency(stats.cpp)} · ${p.method === "cash" ? "Selected Cash" : p.method === "later" ? "Pay Later" : "Selected UPI"}</div>
                 ${p.mobile ? `<a class="roster-phone" href="tel:${escapeHtml(normalizeDigits(p.mobile))}">${escapeHtml(formatPhone(p.mobile))}</a>` : ""}
               </div>
@@ -2150,7 +2167,10 @@
           </section>
 
           <section class="surface-card manage-roster-card">
-            <h2 class="section-heading">Participants & Payments <span class="count-pill">${stats.totalPlayers}</span></h2>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <h2 class="section-heading" style="margin:0;">Participants & Payments <span class="count-pill">${stats.totalPlayers}</span></h2>
+              <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeSmall MuiButton-soft MuiButton-softPrimary btn btn-accent-soft btn-sm" data-action="open-add-guest" data-id="${session.id}">${muiIconSlot("host", "start")}<span class="MuiButton-label">Add Guest</span></button>
+            </div>
             <div class="chip-strip" style="margin:0;padding:2px 0 4px;">
               ${filterChips}
             </div>
@@ -3252,6 +3272,98 @@
   /* ========================================================================
      Destructive Action Confirmations
      ======================================================================== */
+  function openAddGuestSheet(sessionId) {
+    const session = getSessionById(sessionId);
+    if (!session || !isHost(session)) return;
+    let guestStatus = "pending";
+
+    openModal(`
+      <div class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="add-guest-title">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <div>
+            <h2 class="sheet-title" id="add-guest-title">Add Guest Player</h2>
+            <div class="sheet-subtitle">${escapeHtml(session.venueName)} · ${formatCurrency(getCostPerPlayer(session))} share</div>
+          </div>
+          <button type="button" class="MuiButtonBase-root MuiIconButton-root icon-btn" data-action="close-modal" aria-label="Close" style="width:40px;height:40px;">${icon("close")}</button>
+        </div>
+        <form id="add-guest-form">
+          <div class="form-group">
+            <label for="guest-name" class="form-label">Guest Name<span class="required-star">*</span></label>
+            <input type="text" id="guest-name" class="form-input" placeholder="Please enter guest name" autocomplete="off" required />
+            <div class="form-error" id="err-guest-name">Please enter a guest name.</div>
+          </div>
+          <div class="form-group">
+            <label for="guest-mobile" class="form-label">Mobile Number (Optional)</label>
+            <input type="tel" id="guest-mobile" class="form-input tabular" inputmode="numeric" maxlength="14" placeholder="Please enter 10-digit mobile number" />
+          </div>
+          <div class="form-group">
+            <div class="form-label">Payment Status</div>
+            <div class="status-seg" role="group" aria-label="Guest payment status">
+              <button type="button" class="seg-btn is-active--pending" data-guest-status="pending">Pending</button>
+              <button type="button" class="seg-btn" data-guest-status="paid">Paid</button>
+              <button type="button" class="seg-btn" data-guest-status="cash">Cash</button>
+            </div>
+          </div>
+          <button type="submit" class="MuiButtonBase-root MuiButton-root MuiButton-sizeLarge MuiButton-fullWidth MuiButton-contained MuiButton-containedPrimary btn btn-primary btn-lg btn-block" id="save-guest-btn">${muiIconSlot("check", "start")}<span class="MuiButton-label">Add Guest to Roster</span></button>
+        </form>
+      </div>
+    `);
+
+    modalRootEl.querySelectorAll("[data-guest-status]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        guestStatus = btn.getAttribute("data-guest-status");
+        modalRootEl.querySelectorAll("[data-guest-status]").forEach((b) => {
+          const st = b.getAttribute("data-guest-status");
+          b.className = "seg-btn" + (st === guestStatus ? ` is-active--${st}` : "");
+        });
+      });
+    });
+
+    const formEl = document.getElementById("add-guest-form");
+    const nameEl = document.getElementById("guest-name");
+    const mobEl = document.getElementById("guest-mobile");
+    const errEl = document.getElementById("err-guest-name");
+    nameEl.addEventListener("input", () => {
+      nameEl.classList.remove("is-invalid");
+      errEl.classList.remove("is-visible");
+    });
+
+    formEl.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const cleanName = nameEl.value.trim();
+      if (!cleanName) {
+        nameEl.classList.add("is-invalid");
+        errEl.classList.add("is-visible");
+        nameEl.focus();
+        return;
+      }
+      const digits = normalizeDigits(mobEl.value);
+      const guest = {
+        id: "p-" + Date.now(),
+        userId: "guest-" + Date.now(),
+        name: cleanName,
+        mobile: digits.length === 10 ? formatPhone(digits) : mobEl.value.trim(),
+        paymentStatus: guestStatus,
+        method: guestStatus === "cash" ? "cash" : guestStatus === "pending" ? "later" : "upi",
+        isHost: false,
+      };
+      const saveBtn = document.getElementById("save-guest-btn");
+      if (saveBtn) saveBtn.disabled = true;
+      DB.addParticipant(session.id, guest)
+        .then(() => {
+          session.participants.push(guest);
+          closeModal();
+          render();
+          showToast(`${cleanName} added as guest`, "success");
+        })
+        .catch((err) => {
+          if (saveBtn) saveBtn.disabled = false;
+          showToast((err && err.message) || "Failed to add guest", "error");
+        });
+    });
+  }
+
   function confirmCancelSession(id) {
     const session = getSessionById(id);
     if (!session) return;
@@ -3420,6 +3532,10 @@
       case "share-session":
         e.stopPropagation();
         shareSessionLink(id);
+        break;
+
+      case "open-add-guest":
+        openAddGuestSheet(id);
         break;
 
       case "pick-sport":
