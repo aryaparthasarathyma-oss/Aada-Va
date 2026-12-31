@@ -1282,6 +1282,15 @@ img {
   border-color: var(--border-strong);
 }
 
+.session-card--today-done {
+  opacity: 0.66;
+  transition: opacity 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+}
+
+.session-card--today-done:hover {
+  opacity: 0.94;
+}
+
 .session-card--clickable,
 .my-session-card--clickable {
   cursor: pointer;
@@ -4192,5 +4201,185 @@ img {
   .page-pad .page-header,
   .page-pad .page-header-with-back {
     max-width: 1120px;
+  }
+}
+
+/* ==========================================================================
+   Small Phone Responsive Polish (<= 400px & <= 350px)
+   ========================================================================== */
+html,
+body,
+.app-shell,
+.main-content {
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.page-title,
+.session-card-title,
+.detail-title,
+.my-session-title,
+.map-venue-name {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.session-card-body,
+.detail-card,
+.form-section,
+.manage-overview,
+.manage-roster-card {
+  min-width: 0;
+}
+
+@media (max-width: 400px) {
+  .page-pad {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .page-title {
+    font-size: 23px;
+  }
+
+  .brand-wordmark {
+    font-size: 14px;
+  }
+
+  .brand-crest,
+  .brand-crest svg {
+    width: 36px;
+    height: 36px;
+  }
+
+  .session-card-body {
+    padding: 13px;
+  }
+
+  .card-media-top {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    gap: 6px;
+  }
+
+  .card-media-left {
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .card-media-left .badge {
+    padding: 2px 7px;
+    gap: 4px;
+  }
+
+  .price-badge {
+    padding: 4px 8px;
+    font-size: 13px;
+  }
+
+  .card-share-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .my-session-card,
+  .form-section,
+  .detail-card,
+  .manage-overview,
+  .manage-roster-card {
+    padding: 13px;
+  }
+
+  .action-row-3,
+  .action-row-2 {
+    gap: 6px;
+  }
+
+  .action-row-3 .btn,
+  .action-row-2 .btn {
+    padding: 0 5px;
+    font-size: 12px;
+    min-height: 40px;
+  }
+
+  .action-row-3 .btn .MuiButton-startIcon,
+  .action-row-2 .btn .MuiButton-startIcon {
+    margin-right: 4px;
+    margin-left: 0;
+  }
+
+  .action-row-3 .btn svg,
+  .action-row-2 .btn svg {
+    width: 13px;
+    height: 13px;
+  }
+
+  .session-card-footer--joined .session-card-actions .btn {
+    padding: 0 8px;
+    font-size: 12px;
+  }
+
+  .detail-sticky-bar {
+    left: 10px;
+    right: 10px;
+    padding: 9px 11px;
+    gap: 10px;
+  }
+
+  .detail-sticky-bar .detail-cta-row .btn {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .bottom-nav {
+    max-width: calc(100vw - 16px);
+    padding: 5px;
+    gap: 2px;
+  }
+
+  .bottom-nav-btn {
+    padding: 6px 9px;
+    min-width: 62px;
+    font-size: 12px;
+  }
+
+  .stat-tile {
+    padding: 10px;
+  }
+
+  .stat-tile-value {
+    font-size: 20px;
+  }
+
+  .join-fields-row {
+    gap: 8px;
+  }
+
+  .cost-grid,
+  .manage-meta-grid {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 350px) {
+  .page-pad {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .cost-grid,
+  .manage-meta-grid,
+  .join-fields-row {
+    grid-template-columns: 1fr;
+  }
+
+  .bottom-nav-btn {
+    min-width: 56px;
+    padding: 6px 6px;
+  }
+
+  .card-media-right {
+    gap: 4px;
   }
 }
