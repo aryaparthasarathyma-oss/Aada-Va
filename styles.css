@@ -426,15 +426,19 @@ img {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  width: 42px;
+  height: 42px;
   flex-shrink: 0;
 }
 
 .brand-crest svg {
-  width: 38px;
-  height: 38px;
+  width: 42px;
+  height: 42px;
   display: block;
+}
+
+:root[data-theme="dark"] .brand-crest svg {
+  filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.55));
 }
 
 .brand-text {
