@@ -222,6 +222,13 @@
     });
   }
 
+  async function deleteParticipant(participantId) {
+    await request("participants", "id=eq." + encodeURIComponent(participantId), {
+      method: "DELETE",
+      headers: getHeaders(),
+    });
+  }
+
   async function fetchProfileByMobile(mobile) {
     const rows = await request(
       "profiles",
@@ -252,6 +259,7 @@
     updateSessionStatus,
     addParticipant,
     updateParticipant,
+    deleteParticipant,
     fetchProfileByMobile,
     upsertProfile,
   };
