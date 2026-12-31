@@ -6885,6 +6885,38 @@ body,
         }
 
         <form id="host-session-form" class="host-form" novalidate>
+          ${
+            !isEditing
+              ? `
+          <!-- Turf Town Autofill -->
+          <section class="surface-card form-section">
+            <label for="host-turftown-url" class="form-label" style="margin-bottom:8px;">Turf Town Link <span class="form-hint" style="font-weight:400;">(Optional — autofills everything)</span></label>
+            <div style="display:flex;gap:8px;align-items:stretch;">
+              <input
+                type="url"
+                id="host-turftown-url"
+                class="form-input"
+                placeholder="Paste open.turftown.in/game/... link"
+                value="${escapeHtml(d.turfTownUrl || "")}"
+                autocomplete="off"
+                style="flex:1;min-width:0;"
+              />
+              <button
+                type="button"
+                class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-contained MuiButton-containedPrimary btn btn-primary"
+                id="turftown-autofill-btn"
+                data-action="autofill-turftown"
+                style="flex-shrink:0;"
+              >
+                ${muiIconSlot("external", "start")}<span class="MuiButton-label">Autofill</span>
+              </button>
+            </div>
+            <div class="form-hint" id="turftown-hint" style="margin-top:6px;">Paste a Turf Town game link to auto-fill sport, venue, location, date, time, cost & spots.</div>
+          </section>
+          `
+              : ""
+          }
+
           <!-- Sport Selection -->
           <section class="surface-card form-section">
             <div class="form-label" style="margin-bottom:10px;">Select Sport<span class="required-star">*</span></div>
@@ -8689,6 +8721,63 @@ body,
     });
   }
 
+  async function autofillFromTurfTown() {
+    if (!ui.hostForm) return;
+    const inputEl = document.getElementById("host-turftown-url");
+    const btnEl = document.getElementById("turftown-autofill-btn");
+    const hintEl = document.getElementById("turftown-hint");
+    const rawUrl = ((inputEl && inputEl.value) || ui.hostForm.turfTownUrl || "").trim();
+    ui.hostForm.turfTownUrl = rawUrl;
+    if (!rawUrl) {
+      showToast("Paste a Turf Town game link first", "warning");
+      if (inputEl) inputEl.focus();
+      return;
+    }
+    if (btnEl) {
+      btnEl.disabled = true;
+      const lbl = btnEl.querySelector(".MuiButton-label");
+      if (lbl) lbl.textContent = "Loading…";
+    }
+    if (hintEl) hintEl.textContent = "Fetching game details from Turf Town…";
+    try {
+      const res = await fetch("/api/turftown?url=" + encodeURIComponent(rawUrl));
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.message || "Could not read Turf Town link.");
+
+      const d = ui.hostForm;
+      if (json.sport && SPORTS[json.sport]) d.sport = json.sport;
+      if (json.venueName) d.venueName = json.venueName;
+      if (json.venueLocation) d.venueLocation = json.venueLocation;
+      if (json.lat && json.lon) {
+        d.lat = json.lat;
+        d.lon = json.lon;
+        const coords = latLonToMapCoords(json.lat, json.lon);
+        d.mapX = coords.x;
+        d.mapY = coords.y;
+      }
+      if (json.date) d.date = json.date;
+      if (json.startTime) d.startTime = json.startTime;
+      if (json.durationMins) d.durationMins = Number(json.durationMins);
+      if (json.endTime) d.endTime = json.endTime;
+      else if (d.startTime) d.endTime = addMinutesToTime24(d.startTime, d.durationMins || 90).endTime;
+      if (Number(json.totalCost) > 0) d.totalCost = String(json.totalCost);
+      if (Number(json.capacity) >= 2) d.capacity = Math.min(40, Number(json.capacity));
+      d.errors = {};
+      autofillHostDraftFromProfile(d);
+
+      render();
+      showToast("Autofilled from Turf Town — review & publish!", "success");
+    } catch (err) {
+      if (hintEl) hintEl.textContent = (err && err.message) || "Could not autofill from that link.";
+      showToast((err && err.message) || "Could not autofill from Turf Town", "error");
+      if (btnEl) {
+        btnEl.disabled = false;
+        const lbl = btnEl.querySelector(".MuiButton-label");
+        if (lbl) lbl.textContent = "Autofill";
+      }
+    }
+  }
+
   function confirmRemoveParticipant(sessionId, participantId) {
     const session = getSessionById(sessionId);
     if (!session || !isHost(session)) return;
@@ -8896,6 +8985,10 @@ body,
 
       case "confirm-remove-participant":
         confirmRemoveParticipant(id, actEl.getAttribute("data-pid"));
+        break;
+
+      case "autofill-turftown":
+        autofillFromTurfTown();
         break;
 
       case "pick-sport":
@@ -9255,7 +9348,9 @@ body,
 
     if (!ui.hostForm) return;
 
-    if (target.id === "host-venue-name") {
+    if (target.id === "host-turftown-url") {
+      ui.hostForm.turfTownUrl = target.value;
+    } else if (target.id === "host-venue-name") {
       ui.hostForm.venueName = target.value;
       updateVerifyMapsLink();
     } else if (target.id === "host-venue-location") {
@@ -9535,6 +9630,18 @@ body,
     btn.appendChild(ripple);
     ripple.addEventListener("animationend", () => ripple.remove(), { once: true });
     setTimeout(() => { if (ripple.parentNode) ripple.remove(); }, 650);
+  });
+
+  /* Auto-fetch when user pastes a Turf Town game link */
+  document.addEventListener("paste", (e) => {
+    const target = e.target;
+    if (!target || target.id !== "host-turftown-url" || !ui.hostForm) return;
+    setTimeout(() => {
+      const val = (target.value || "").trim();
+      if (/open\.turftown\.in\/game\/[a-f0-9]{16,32}/i.test(val) || /turftown\.in\/game\/[a-f0-9]{16,32}/i.test(val)) {
+        autofillFromTurfTown();
+      }
+    }, 80);
   });
 
   /* Network offline/online awareness */
