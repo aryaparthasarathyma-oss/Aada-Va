@@ -2115,14 +2115,11 @@
                 ${p.mobile ? `<a class="roster-phone" href="tel:${escapeHtml(normalizeDigits(p.mobile))}">${escapeHtml(formatPhone(p.mobile))}</a>` : ""}
               </div>
             </div>
-            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-              ${getPaymentStatusBadgeHtml(p.paymentStatus)}
-              ${
-                !p.isHost
-                  ? `<button type="button" class="MuiButtonBase-root MuiIconButton-root roster-remove-btn" data-action="confirm-remove-participant" data-id="${session.id}" data-pid="${p.id}" aria-label="Remove ${escapeHtml(p.name)}" title="Remove player">${icon("trash")}</button>`
-                  : ""
-              }
-            </div>
+            ${
+              !p.isHost
+                ? `<button type="button" class="MuiButtonBase-root MuiIconButton-root roster-remove-btn" data-action="confirm-remove-participant" data-id="${session.id}" data-pid="${p.id}" aria-label="Remove ${escapeHtml(p.name)}" title="Remove player">${icon("trash")}</button>`
+                : ""
+            }
           </div>
           <div class="status-seg" role="group" aria-label="Payment status for ${escapeHtml(p.name)}">
             <button type="button" class="seg-btn ${p.paymentStatus === "paid" ? "is-active--paid" : ""}" data-action="set-pay-status" data-id="${session.id}" data-pid="${p.id}" data-status="paid">Paid</button>
