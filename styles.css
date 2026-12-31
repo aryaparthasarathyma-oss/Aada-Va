@@ -4204,6 +4204,31 @@ img {
   }
 }
 
+.roster-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 10px;
+  background: var(--red-soft);
+  border: 1px solid var(--red-border);
+  color: var(--red);
+  flex-shrink: 0;
+  transition: background-color 0.15s ease;
+}
+
+.roster-remove-btn:hover {
+  background: rgba(239, 68, 68, 0.22);
+}
+
+.roster-remove-btn svg {
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+
 /* ==========================================================================
    Small Phone Responsive Polish (<= 400px & <= 350px)
    ========================================================================== */
