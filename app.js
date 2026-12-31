@@ -350,6 +350,7 @@
     dpMonth: new Date().getMonth(),
     timePickerOpen: false,
     hostForm: null,
+    hostFormSnapshot: "",
   };
 
   /* DOM References */
@@ -646,13 +647,70 @@
     }
   }
 
+  function getHostFormComparableSnapshot(d) {
+    if (!d) return "";
+    return JSON.stringify({
+      sport: d.sport || "",
+      turfTownUrl: String(d.turfTownUrl || "").trim(),
+      venueName: String(d.venueName || "").trim(),
+      venueLocation: String(d.venueLocation || "").trim(),
+      date: d.date || "",
+      startTime: d.startTime || "",
+      durationMins: Number(d.durationMins) || 90,
+      totalCost: String(d.totalCost || "").trim(),
+      capacity: Number(d.capacity) || 10,
+      allowCash: Boolean(d.allowCash),
+      upiId: String(d.upiId || "").trim(),
+      upiMobile: String(d.upiMobile || "").trim(),
+      qrDataUrl: d.qrDataUrl || "",
+    });
+  }
+
+  function isHostFormDirty() {
+    if (ui.view !== "host" || !ui.hostForm || !ui.hostFormSnapshot) return false;
+    return getHostFormComparableSnapshot(ui.hostForm) !== ui.hostFormSnapshot;
+  }
+
   function navigateTo(view, opts = {}) {
+    // Warn before discarding unsaved Host/Edit form changes
+    if (
+      ui.view === "host" &&
+      !opts.force &&
+      isHostFormDirty() &&
+      (view !== "host" || (opts.editSessionId && opts.editSessionId !== ui.editingSessionId))
+    ) {
+      const isEditing = Boolean(ui.editingSessionId);
+      openConfirmDialog({
+        tone: "warning",
+        title: "Discard unsaved changes?",
+        body: isEditing
+          ? "You have unsaved edits to this session. Leaving now will lose your changes."
+          : "You've started filling out a game slot. Switching tabs now will discard your entered details.",
+        confirmLabel: "Discard & Leave",
+        onConfirm: () => {
+          ui.hostForm = null;
+          ui.hostFormSnapshot = "";
+          ui.editingSessionId = null;
+          lastFetchedTurfTownUrl = "";
+          navigateTo(view, { ...opts, force: true });
+        },
+      });
+      return;
+    }
+
+    // Clicking Host tab while already hosting keeps the current draft intact
+    if (view === "host" && ui.view === "host" && !opts.editSessionId && !opts.force) {
+      return;
+    }
+
     ui.venueDropdownOpen = false;
     ui.datePickerOpen = false;
     ui.timePickerOpen = false;
     if (view === "host" && !opts.editSessionId) {
       ui.editingSessionId = null;
       ui.hostForm = createEmptyHostDraft(null);
+      autofillHostDraftFromProfile(ui.hostForm);
+      ui.hostFormSnapshot = getHostFormComparableSnapshot(ui.hostForm);
       lastFetchedTurfTownUrl = "";
     }
     if (opts.editSessionId) {
@@ -660,6 +718,7 @@
       if (target) {
         ui.editingSessionId = target.id;
         ui.hostForm = createEmptyHostDraft(target);
+        ui.hostFormSnapshot = getHostFormComparableSnapshot(ui.hostForm);
       }
     }
     if (opts.sessionId) {
@@ -1509,6 +1568,7 @@
     const d = ui.hostForm;
     const isEditing = Boolean(ui.editingSessionId);
     if (!isEditing) autofillHostDraftFromProfile(d);
+    if (!ui.hostFormSnapshot) ui.hostFormSnapshot = getHostFormComparableSnapshot(d);
     const errs = d.errors || {};
     const costNum = Math.max(0, Number(d.totalCost) || 0);
     const rawCap = Number(d.capacity);
@@ -4345,6 +4405,8 @@
         }
         ui.editingSessionId = null;
         ui.hostForm = null;
+        ui.hostFormSnapshot = "";
+        lastFetchedTurfTownUrl = "";
         render();
         if (upiSavedToProfile) {
           showToast("UPI details saved to your profile for future games", "info");
@@ -4391,6 +4453,14 @@
         autofillFromTurfTown(val);
       }
     }, 60);
+  });
+
+  /* Warn before closing/refreshing browser tab with unsaved Host form changes */
+  window.addEventListener("beforeunload", (e) => {
+    if (isHostFormDirty()) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
   });
 
   /* Network offline/online awareness */
