@@ -446,7 +446,8 @@
   function parseTime24ToParts(time24) {
     const [hRaw, mRaw] = String(time24 || "19:30").split(":").map(Number);
     const h24 = Number.isFinite(hRaw) ? Math.max(0, Math.min(23, hRaw)) : 19;
-    const minute = Number.isFinite(mRaw) ? Math.max(0, Math.min(59, mRaw)) : 30;
+    const rawMin = Number.isFinite(mRaw) ? Math.max(0, Math.min(59, mRaw)) : 30;
+    const minute = rawMin >= 15 && rawMin < 45 ? 30 : 0;
     const meridiem = h24 >= 12 ? "PM" : "AM";
     const hour12 = h24 % 12 || 12;
     return { hour12, minute, meridiem };
@@ -775,8 +776,8 @@
       ? `<span class="badge badge-orange-solid">Hosting</span>`
       : joined
       ? needsPayment
-        ? `<span class="badge badge-green">Joined</span>`
-        : `<span class="badge badge-green">Joined · Paid</span>`
+        ? `<span class="badge badge-green-solid">Joined</span>`
+        : `<span class="badge badge-green-solid">Joined · Paid</span>`
       : "";
     const endedTodayBadge = isTodayDone ? `<span class="badge badge-muted">Ended Today</span>` : "";
 
@@ -1090,7 +1091,7 @@
     const statusBadge = hosting
       ? `<span class="badge badge-orange-solid">Hosting</span>`
       : joined
-      ? `<span class="badge badge-green">Joined</span>`
+      ? `<span class="badge badge-green-solid">Joined</span>`
       : getLifecycleBadgeHtml(lifecycle);
 
     const rosterHtml = session.participants
@@ -1441,7 +1442,7 @@
   function renderTimeWheelHtml(time24) {
     const { hour12, minute, meridiem } = parseTime24ToParts(time24);
     const hours = Array.from({ length: 12 }, (_, i) => i + 1);
-    const mins = Array.from({ length: 60 }, (_, i) => i);
+    const mins = [0, 30];
     const mers = ["AM", "PM"];
 
     return `

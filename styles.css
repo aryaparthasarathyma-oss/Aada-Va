@@ -1003,6 +1003,17 @@ img {
   border: 1px solid var(--green-border);
 }
 
+.badge-green-solid {
+  background: var(--green);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+:root[data-theme="dark"] .badge-green-solid,
+html.dark .badge-green-solid {
+  color: #052e16;
+}
+
 .badge-amber {
   background: var(--amber-soft);
   color: var(--amber);
