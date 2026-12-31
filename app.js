@@ -1212,6 +1212,11 @@
                     desc: "Be the first player to claim a spot for this session.",
                   })
             }
+            ${
+              joined && !hosting && (lifecycle === "upcoming" || lifecycle === "live")
+                ? `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-fullWidth MuiButton-soft MuiButton-softError btn btn-danger-soft btn-block detail-leave-btn" data-action="confirm-leave" data-id="${session.id}">${muiIconSlot("logout", "start")}<span class="MuiButton-label">Leave Slot</span></button>`
+                : ""
+            }
           </section>
         </div>
 
@@ -1221,6 +1226,11 @@
             <div class="stat-tile-value stat-tile-value--accent tabular" style="font-size:30px;">${formatCurrency(cpp)} <span style="font-size:13px;font-weight: 400;color:var(--text-secondary);">/ player</span></div>
             <div class="form-hint tabular">${spotsLeft} of ${session.capacity} spots available · ${session.allowCash ? "UPI or Cash" : "UPI Only"}</div>
             ${renderDetailActionButton(session, true)}
+            ${
+              joined && !hosting && (lifecycle === "upcoming" || lifecycle === "live")
+                ? `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-fullWidth MuiButton-soft MuiButton-softError btn btn-danger-soft btn-block" data-action="confirm-leave" data-id="${session.id}">${muiIconSlot("logout", "start")}<span class="MuiButton-label">Leave Slot</span></button>`
+                : ""
+            }
           </div>
         </aside>
       </div>
@@ -1967,16 +1977,31 @@
     } else {
       const me = getMyParticipant(session);
       const needsPayment = Boolean(me && me.paymentStatus !== "paid");
-      actionRowHtml = `
-        <div class="action-row-2">
-          ${
-            needsPayment
-              ? `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-contained MuiButton-containedPrimary btn btn-primary" data-action="open-pay" data-id="${session.id}">${muiIconSlot("upi", "start")}<span class="MuiButton-label">Pay Now</span></button>`
-              : `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-soft MuiButton-softSuccess btn btn-green-soft" data-action="open-pass" data-id="${session.id}">${muiIconSlot("check", "start")}<span class="MuiButton-label">View Pass</span></button>`
-          }
-          <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary" data-action="open-detail" data-id="${session.id}" data-back="my-sessions">${muiIconSlot("eye", "start")}<span class="MuiButton-label">View Details</span></button>
-        </div>
-      `;
+      const canLeave = lifecycle === "upcoming" || lifecycle === "live";
+      if (canLeave) {
+        actionRowHtml = `
+          <div class="action-row-3">
+            ${
+              needsPayment
+                ? `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-contained MuiButton-containedPrimary btn btn-primary" data-action="open-pay" data-id="${session.id}">${muiIconSlot("upi", "start")}<span class="MuiButton-label">Pay Now</span></button>`
+                : `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-soft MuiButton-softSuccess btn btn-green-soft" data-action="open-pass" data-id="${session.id}">${muiIconSlot("check", "start")}<span class="MuiButton-label">Pass</span></button>`
+            }
+            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary" data-action="open-detail" data-id="${session.id}" data-back="my-sessions">${muiIconSlot("eye", "start")}<span class="MuiButton-label">Details</span></button>
+            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-soft MuiButton-softError btn btn-danger-soft" data-action="confirm-leave" data-id="${session.id}">${muiIconSlot("logout", "start")}<span class="MuiButton-label">Leave</span></button>
+          </div>
+        `;
+      } else {
+        actionRowHtml = `
+          <div class="action-row-2">
+            ${
+              needsPayment
+                ? `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-contained MuiButton-containedPrimary btn btn-primary" data-action="open-pay" data-id="${session.id}">${muiIconSlot("upi", "start")}<span class="MuiButton-label">Pay Now</span></button>`
+                : `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-soft MuiButton-softSuccess btn btn-green-soft" data-action="open-pass" data-id="${session.id}">${muiIconSlot("check", "start")}<span class="MuiButton-label">View Pass</span></button>`
+            }
+            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-outlined MuiButton-outlinedSecondary btn btn-secondary" data-action="open-detail" data-id="${session.id}" data-back="my-sessions">${muiIconSlot("eye", "start")}<span class="MuiButton-label">View Details</span></button>
+          </div>
+        `;
+      }
     }
 
     const roleBadge = hosting
@@ -2518,10 +2543,10 @@
                 </div>
               </div>
             </td>
-            <td class="is-right"><span class="lb-days-val">${r.days}</span></td>
-            <td class="is-right lb-col-games"><span class="lb-muted-val">${r.games}</span></td>
-            <td class="is-right"><span class="lb-streak-pill">${icon("star")}<span>${r.streak}</span></span></td>
-            <td class="is-right lb-col-hosted"><span class="lb-muted-val">${r.hosted}</span></td>
+            <td class="is-center"><span class="lb-days-val">${r.days}</span></td>
+            <td class="is-center lb-col-games"><span class="lb-muted-val">${r.games}</span></td>
+            <td class="is-center"><span class="lb-streak-pill">${icon("star")}<span>${r.streak}</span></span></td>
+            <td class="is-center lb-col-hosted"><span class="lb-muted-val">${r.hosted}</span></td>
           </tr>
         `;
       })
@@ -2539,10 +2564,10 @@
               <tr>
                 ${sortTh("rank", "#", "is-center")}
                 ${sortTh("name", "Player")}
-                ${sortTh("days", "Days", "is-right")}
-                ${sortTh("games", "Games", "is-right", "lb-col-games")}
-                ${sortTh("streak", "Streak", "is-right")}
-                ${sortTh("hosted", "Hosted", "is-right", "lb-col-hosted")}
+                ${sortTh("days", "Days", "is-center")}
+                ${sortTh("games", "Games", "is-center", "lb-col-games")}
+                ${sortTh("streak", "Streak", "is-center")}
+                ${sortTh("hosted", "Hosted", "is-center", "lb-col-hosted")}
               </tr>
             </thead>
             <tbody>
@@ -2632,8 +2657,10 @@
      ======================================================================== */
   function renderProfile() {
     const p = state.profile;
-    const hosted = state.sessions.filter((s) => isHost(s));
-    const joined = state.sessions.filter((s) => isJoined(s));
+    const todayIso = toIsoDate(new Date());
+    const keepInProfile = (s) => !(s.status === "cancelled" && s.date && s.date < todayIso);
+    const hosted = state.sessions.filter((s) => isHost(s) && keepInProfile(s));
+    const joined = state.sessions.filter((s) => isJoined(s) && keepInProfile(s));
     const totalGames = hosted.length + joined.length;
     const activeList = ui.profileTab === "hosted" ? hosted : joined;
 
@@ -3203,6 +3230,8 @@
       const me = session.participants.find((p) => p.userId === state.profile.id);
       const isCashPass = me && me.method === "cash";
       const isLaterPass = me && me.method === "later";
+      const passLifecycle = getSessionLifecycle(session);
+      const canLeavePass = !isHost(session) && Boolean(me) && (passLifecycle === "upcoming" || passLifecycle === "live");
       openModal(`
         <div class="bottom-sheet" role="dialog" aria-modal="true" aria-label="Session pass">
           <div class="sheet-handle"></div>
@@ -3239,7 +3268,14 @@
                 : ""
             }
           </div>
-          <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-fullWidth MuiButton-contained MuiButton-containedPrimary btn btn-primary btn-block" data-action="close-modal">Done</button>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            ${
+              canLeavePass
+                ? `<button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-fullWidth MuiButton-soft MuiButton-softError btn btn-danger-soft btn-block" data-action="confirm-leave" data-id="${session.id}">${muiIconSlot("logout", "start")}<span class="MuiButton-label">Leave Slot</span></button>`
+                : ""
+            }
+            <button type="button" class="MuiButtonBase-root MuiButton-root MuiButton-sizeMedium MuiButton-fullWidth MuiButton-contained MuiButton-containedPrimary btn btn-primary btn-block" data-action="close-modal">Done</button>
+          </div>
         </div>
       `);
       return;
@@ -3894,6 +3930,45 @@
     }
   }
 
+  function confirmLeaveSlot(sessionId) {
+    const session = getSessionById(sessionId);
+    if (!session || isHost(session)) return;
+    const idx = session.participants.findIndex((p) => p.userId === state.profile.id);
+    if (idx === -1) return;
+    const me = session.participants[idx];
+    const lifecycle = getSessionLifecycle(session);
+    if (lifecycle !== "upcoming" && lifecycle !== "live") {
+      showToast("You can only leave an upcoming or live slot.", "info");
+      return;
+    }
+    const paidNote =
+      me.paymentStatus === "paid"
+        ? ` You're currently marked as <strong>Paid</strong> — contact <strong>${escapeHtml(session.hostName)}</strong> directly for any refund.`
+        : me.paymentStatus === "cash"
+        ? ` Remember to let <strong>${escapeHtml(session.hostName)}</strong> know so they don't expect cash.`
+        : "";
+    openConfirmDialog({
+      tone: "danger",
+      title: "Leave this slot?",
+      body: `Give up your spot at <strong>${escapeHtml(session.venueName)}</strong> (${escapeHtml(formatDateLabel(session.date))} · ${escapeHtml(formatTime12(session.startTime))})?${paidNote}`,
+      confirmLabel: "Leave Slot",
+      onConfirm: () => {
+        const snapshot = session.participants.slice();
+        session.participants.splice(idx, 1);
+        render();
+        DB.deleteParticipant(me.id)
+          .then(() => {
+            showToast(`You left ${session.venueName}`, "info");
+          })
+          .catch((err) => {
+            session.participants = snapshot;
+            render();
+            showToast((err && err.message) || "Couldn't leave slot. Please try again.", "error");
+          });
+      },
+    });
+  }
+
   function confirmRemoveParticipant(sessionId, participantId) {
     const session = getSessionById(sessionId);
     if (!session || !isHost(session)) return;
@@ -4121,6 +4196,11 @@
 
       case "open-add-guest":
         openAddGuestSheet(id);
+        break;
+
+      case "confirm-leave":
+        e.stopPropagation();
+        confirmLeaveSlot(id);
         break;
 
       case "confirm-remove-participant":

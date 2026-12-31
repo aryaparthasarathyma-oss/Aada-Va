@@ -4985,7 +4985,19 @@ th.is-right .lb-sort-btn {
 
 th.is-center .lb-sort-btn {
   justify-content: center;
-  padding: 0 8px;
+  padding: 0 6px;
+  gap: 3px;
+}
+
+th.is-center .lb-sort-btn::before {
+  content: "";
+  width: 11px;
+  flex-shrink: 0;
+}
+
+th.is-center .lb-sort-icon svg {
+  width: 11px;
+  height: 11px;
 }
 
 .lb-sort-btn:hover,
@@ -5043,8 +5055,10 @@ th.is-center .lb-sort-btn {
 
 .lb-table tbody td.is-center {
   text-align: center;
-  padding-left: 8px;
-  padding-right: 8px;
+  padding-left: 6px;
+  padding-right: 6px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .lb-table tbody td.is-right {
@@ -5142,12 +5156,16 @@ th.is-center .lb-sort-btn {
 .lb-streak-pill {
   display: inline-flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: center;
   gap: 4px;
   font-size: 13px;
   font-weight: 600;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
+}
+
+.detail-leave-btn {
+  margin-top: 12px;
 }
 
 .lb-streak-pill svg {
