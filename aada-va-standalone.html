@@ -1281,7 +1281,7 @@ img {
 /* Session Grid & Cards */
 .session-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   padding-top: 4px;
 }
@@ -1289,6 +1289,8 @@ img {
 .session-card {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   background: var(--bg-card);
   border: 1px solid var(--border);
@@ -1369,14 +1371,14 @@ img {
   .session-card-footer--joined .session-card-actions {
     width: 100%;
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
 }
 
 .detail-cta-row {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
   width: 100%;
 }
@@ -3117,12 +3119,16 @@ img {
   flex-direction: column;
   gap: 12px;
   height: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .my-session-card>.action-row-3,
 .my-session-card>.action-row-2,
 .my-session-card>.btn {
   margin-top: auto;
+  min-width: 0;
 }
 
 .my-session-card>.btn {
@@ -3134,6 +3140,8 @@ img {
   align-items: flex-start;
   gap: 12px;
   flex: 1;
+  min-width: 0;
+  width: 100%;
 }
 
 .my-session-thumb {
@@ -3180,6 +3188,7 @@ img {
   font-size: 12px;
   color: var(--text-secondary);
   margin-top: 6px;
+  min-width: 0;
   font-variant-numeric: tabular-nums;
 }
 
@@ -3188,6 +3197,7 @@ img {
   align-items: center;
   gap: 6px;
   min-width: 0;
+  width: 100%;
 }
 
 .my-session-meta-row svg {
@@ -3198,6 +3208,8 @@ img {
 }
 
 .my-session-meta-row span {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3208,12 +3220,14 @@ img {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
+  width: 100%;
 }
 
 .action-row-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+  width: 100%;
 }
 
 .action-row-3 .btn,
@@ -3221,6 +3235,7 @@ img {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  min-width: 0;
   min-height: 42px;
   padding: 0 8px;
   gap: 0;
@@ -3307,7 +3322,7 @@ img {
 .accordion-list {
   padding: 0 14px 14px;
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 
@@ -4081,11 +4096,11 @@ img {
   }
 
   .session-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .accordion-list {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -4154,7 +4169,7 @@ img {
   }
 
   .session-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 20px;
   }
 
